@@ -1,0 +1,174 @@
+import 'dart:async';
+import '../models/jasa_model.dart';
+import '../models/kategori_model.dart';
+import '../models/laporan_model.dart';
+import '../models/stok_model.dart';
+import '../models/toko_model.dart';
+import '../services/app_storage_service.dart';
+import '../services/database_service.dart';
+import '../services/sheets_sync_service.dart';
+
+class CartItemModel {
+  final String tipeItem; // 'produk' atau 'jasa'
+  final String kodeItem;
+  final String namaItem;
+  final String satuan;
+  final String? gambar;
+  final int hargaModal;
+  int hargaJual;
+  final bool hargaFleksibel;
+  final int maxStok; // Berlaku untuk produk
+  int qty;
+
+  CartItemModel({
+    required this.tipeItem,
+    required this.kodeItem,
+    required this.namaItem,
+    required this.satuan,
+    this.gambar,
+    required this.hargaModal,
+    required this.hargaJual,
+    this.hargaFleksibel = false,
+    this.maxStok = 999999,
+    this.qty = 1,
+  });
+
+  int get subtotal => hargaJual * qty;
+  int get totalModal => hargaModal * qty;
+}
+
+class KasirController {
+  final DatabaseService _dbService = DatabaseService.instance;
+
+  Future<TokoModel> ambilProfilToko() async {
+    return await _dbService.getPengaturanToko();
+  }
+
+  Future<List<StokModel>> ambilSemuaProduk() async {
+    return await _dbService.getAllStok();
+  }
+
+  Future<List<JasaModel>> ambilSemuaJasa() async {
+    return await _dbService.getAllJasa();
+  }
+
+  Future<List<KategoriModel>> ambilSemuaKategori() async {
+    return await _dbService.getAllKategori();
+  }
+
+  Future<List<LaporanModel>> ambilRiwayatTransaksiKasir() async {
+    return await _dbService.getAllLaporan();
+  }
+
+  Future<String> generateNomorNota() async {
+    final now = DateTime.now();
+    final ymd =
+        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}';
+    final prefix = 'INV-$ymd-';
+
+    final semuaLaporan = await _dbService.getAllLaporan();
+    final notaHariIni = semuaLaporan.where((e) => e.noNota.startsWith(prefix)).length;
+    final urutan = (notaHariIni + 1).toString().padLeft(3, '0');
+    return '$prefix$urutan';
+  }
+
+  Future<void> _pastikanWebhookTerisi() async {
+    if (SheetsSyncService.instance.isConfigured) return;
+    final url = await AppStorageService.instance.bacaWebhookUrl();
+    if (url.isNotEmpty) {
+      SheetsSyncService.instance.webhookUrl = url;
+    }
+  }
+
+  Future<void> _kirimTransaksiDiLatar({
+    required String noNota,
+    required String tanggal,
+    required String namaKasir,
+    required String metodeBayar,
+    required String ringkasanItem,
+    required int totalBelanja,
+    required int totalLaba,
+  }) async {
+    await _pastikanWebhookTerisi();
+    await SheetsSyncService.instance.kirimTransaksiBaru(
+      noNota: noNota,
+      tanggal: tanggal,
+      namaKasir: namaKasir,
+      metodeBayar: metodeBayar,
+      ringkasanItem: ringkasanItem,
+      totalBelanja: totalBelanja,
+      totalLaba: totalLaba,
+    );
+  }
+
+  Future<LaporanModel> simpanTransaksiKasir({
+    required List<CartItemModel> keranjang,
+    required String namaKasir,
+    required String namaPelanggan,
+    required String metodeBayar,
+    required int potonganHarga,
+    required int uangDiterima,
+    required String catatan,
+  }) async {
+    final noNota = await generateNomorNota();
+    final waktuTransaksi = DateTime.now();
+    final subtotal = keranjang.fold<int>(0, (sum, item) => sum + item.subtotal);
+    final totalModal = keranjang.fold<int>(0, (sum, item) => sum + item.totalModal);
+    final totalBayar = (subtotal - potonganHarga).clamp(0, 999999999);
+    final totalLaba = totalBayar - totalModal;
+    final kembalian = metodeBayar == 'Tunai'
+        ? (uangDiterima - totalBayar).clamp(0, 999999999)
+        : 0;
+
+    final detailItems = keranjang
+        .map(
+          (c) => DetailLaporanModel(
+            tipeItem: c.tipeItem,
+            kodeItem: c.kodeItem,
+            namaItem: c.namaItem,
+            qty: c.qty,
+            satuan: c.satuan,
+            hargaModal: c.hargaModal,
+            hargaJual: c.hargaJual,
+            hargaFleksibel: c.hargaFleksibel,
+          ),
+        )
+        .toList();
+
+    final laporanBaru = LaporanModel(
+      noNota: noNota,
+      tanggal: waktuTransaksi,
+      namaKasir: namaKasir,
+      namaPelanggan: namaPelanggan.trim().isEmpty ? 'Pelanggan Umum' : namaPelanggan.trim(),
+      metodeBayar: metodeBayar,
+      totalModal: totalModal,
+      totalBayar: totalBayar,
+      uangDiterima: metodeBayar == 'Tunai' ? uangDiterima : totalBayar,
+      kembalian: kembalian,
+      catatan: catatan.trim(),
+      items: detailItems,
+    );
+
+    // 1. Simpan ke SQLite lokal terlebih dahulu (Offline-First)
+    await _dbService.insertLaporan(laporanBaru);
+
+    // 2. Kirim ke Google Sheets di latar belakang tanpa memblokir struk kasir
+    final ringkasanItem = keranjang
+        .map((c) => '${c.namaItem} (${c.qty} ${c.satuan})')
+        .join(', ');
+
+    unawaited(
+      _kirimTransaksiDiLatar(
+        noNota: noNota,
+        tanggal: waktuTransaksi.toIso8601String(),
+        namaKasir: namaKasir,
+        metodeBayar: metodeBayar,
+        ringkasanItem: ringkasanItem,
+        totalBelanja: totalBayar,
+        totalLaba: totalLaba,
+      ),
+    );
+
+    return laporanBaru;
+  }
+}

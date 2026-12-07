@@ -1,0 +1,1207 @@
+import 'dart:async';
+import 'package:material_ui/material_ui.dart';
+import '../../controllers/laporan_controller.dart';
+import '../../models/laporan_model.dart';
+import '../../models/toko_model.dart';
+import '../../services/sheets_sync_service.dart';
+
+class AdminLaporanView extends StatefulWidget {
+  const AdminLaporanView({super.key});
+
+  @override
+  State<AdminLaporanView> createState() => _AdminLaporanViewState();
+}
+
+class _AdminLaporanViewState extends State<AdminLaporanView> {
+  final LaporanController _controller = LaporanController();
+  List<LaporanModel> _semuaLaporan = [];
+  TokoModel? _profilToko;
+  bool _isLoading = true;
+  bool _hanyaCustomAtauPotongan = false;
+
+  String? _notifPesan;
+  bool _notifIsError = false;
+  Timer? _notifTimer;
+
+  final List<String> _namaBulanLengkap = const [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+
+  final List<String> _namaBulanSingkat = const [
+    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _inisialisasiLaporan();
+  }
+
+  Future<void> _inisialisasiLaporan() async {
+    await SheetsSyncService.instance.tarikDataDariSheets();
+    if (mounted) {
+      await _muatData();
+    }
+  }
+
+  @override
+  void dispose() {
+    _notifTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _muatData() async {
+    setState(() => _isLoading = true);
+    final list = await _controller.ambilSemuaLaporan();
+    final profil = await _controller.ambilProfilToko();
+    if (!mounted) return;
+    setState(() {
+      _semuaLaporan = list;
+      _profilToko = profil;
+      _isLoading = false;
+    });
+  }
+
+  String get _tanggalHariIni {
+    final now = DateTime.now();
+    final bulan = _namaBulanLengkap[now.month - 1];
+    return '${now.day} $bulan ${now.year}';
+  }
+
+  String _formatJamWib(DateTime dt) {
+    final jam = dt.hour.toString().padLeft(2, '0');
+    final mnt = dt.minute.toString().padLeft(2, '0');
+    return '$jam:$mnt WIB';
+  }
+
+  String _formatTanggalJam(DateTime dt) {
+    final bln = _namaBulanSingkat[dt.month - 1];
+    final jam = dt.hour.toString().padLeft(2, '0');
+    final mnt = dt.minute.toString().padLeft(2, '0');
+    return '${dt.day} $bln ${dt.year} • $jam:$mnt WIB';
+  }
+
+  String _formatRupiah(int angka) {
+    final str = angka.abs().toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      if (i > 0 && (str.length - i) % 3 == 0) buffer.write('.');
+      buffer.write(str[i]);
+    }
+    return 'Rp $buffer';
+  }
+
+  void _tampilkanNotif(String pesan, {bool isError = false}) {
+    _notifTimer?.cancel();
+    setState(() {
+      _notifPesan = pesan;
+      _notifIsError = isError;
+    });
+    _notifTimer = Timer(const Duration(milliseconds: 3800), () {
+      if (mounted) setState(() => _notifPesan = null);
+    });
+  }
+
+  List<LaporanModel> get _laporanTersaring {
+    if (!_hanyaCustomAtauPotongan) return _semuaLaporan;
+    return _semuaLaporan.where((e) => e.memilikiJasaCustomAtauCatatan).toList();
+  }
+
+  Future<void> _prosesEksporCsv() async {
+    final hasil = await _controller.eksporLaporanCsv(_laporanTersaring);
+    if (hasil == null) return;
+    if (hasil.startsWith('SUKSES:')) {
+      final path = hasil.replaceFirst('SUKSES:', '');
+      _tampilkanNotif('Laporan CSV berhasil diekspor ke: $path');
+    } else {
+      _tampilkanNotif(hasil, isError: true);
+    }
+  }
+
+  Future<void> _bukaDetailNota(LaporanModel nota) async {
+    final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
+    final alamatUsaha = _profilToko?.alamat ?? '';
+    final telpUsaha = _profilToko?.telepon ?? '';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 8),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Expanded(
+              child: Text(
+                'Detail Nota & Rincian Transaksi',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.pop(ctx),
+              icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 450,
+          child: SingleChildScrollView(
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    namaUsaha.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  ),
+                  if (alamatUsaha.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      alamatUsaha,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                  if (telpUsaha.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Telp/WA: $telpUsaha',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
+                  const SizedBox(height: 12),
+
+                  _barisInfo('No. Nota', nota.noNota, isBold: true),
+                  const SizedBox(height: 4),
+                  _barisInfo('Waktu Transaksi', _formatTanggalJam(nota.tanggal)),
+                  const SizedBox(height: 4),
+                  _barisInfo('Kasir', nota.namaKasir),
+                  const SizedBox(height: 4),
+                  _barisInfo('Pelanggan', nota.namaPelanggan),
+                  const SizedBox(height: 4),
+                  _barisInfo('Metode Bayar', nota.metodeBayar),
+
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
+                  const SizedBox(height: 12),
+
+                  const Text(
+                    'RINCIAN JASA & PRODUK',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 8),
+                  ...nota.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.namaItem,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${item.qty} ${item.satuan} x ${_formatRupiah(item.hargaJual)}',
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatRupiah(item.subtotal),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  if (nota.catatan.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFDE68A)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.edit_note_rounded, size: 17, color: Color(0xFFD97706)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              nota.catatan,
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
+                  const SizedBox(height: 12),
+
+                  _barisInfo('Komponen Jasa', _formatRupiah(nota.komponenJasa)),
+                  const SizedBox(height: 4),
+                  _barisInfo('Komponen Barang', _formatRupiah(nota.komponenBarang)),
+                  const SizedBox(height: 8),
+                  _barisInfo('Total Bayar', _formatRupiah(nota.totalBayar), isBold: true, fontSize: 14),
+                  const SizedBox(height: 4),
+                  _barisInfo('Uang Diterima', _formatRupiah(nota.uangDiterima)),
+                  const SizedBox(height: 4),
+                  _barisInfo('Kembalian', _formatRupiah(nota.kembalian)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          if (nota.id != null)
+            TextButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
+                await _controller.hapusNota(nota.id!);
+                await _muatData();
+                _tampilkanNotif('Nota "${nota.noNota}" berhasil dihapus.', isError: true);
+              },
+              icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFDC2626)),
+              label: const Text('Hapus Nota', style: TextStyle(color: Color(0xFFDC2626))),
+            ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF3C4E4C),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _barisInfo(String label, String value, {bool isBold = false, double fontSize = 12}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: fontSize, color: const Color(0xFF64748B))),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: fontSize,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+              color: const Color(0xFF0F172A),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Kartu Riwayat Nota khusus layar HP / sempit (< 840 px)
+  Widget _buildMobileNotaCard(LaporanModel nota) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => _bukaDetailNota(nota),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Baris Atas: No Nota + Jam + Icon Detail
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      nota.noNota,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      _formatJamWib(nota.tanggal),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 10),
+
+              // Rincian Item
+              Text(
+                nota.ringkasanItemText,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.bold,
+                  height: 1.35,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+
+              // Catatan Pengerjaan / Potongan (jika ada)
+              if (nota.catatan.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1),
+                        child: Icon(Icons.edit_square, size: 14, color: Color(0xFFD97706)),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          nota.catatan,
+                          style: const TextStyle(fontSize: 12, height: 1.3, color: Color(0xFF78350F)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
+              const SizedBox(height: 12),
+
+              // Kotak Rincian Nominal (Jasa, Barang, Total Bayar)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFF1F5F9)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Jasa', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _formatRupiah(nota.komponenJasa),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0284C7),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Barang', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _formatRupiah(nota.komponenBarang),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF4F46E5),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text('Total Bayar', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              _formatRupiah(nota.totalBayar),
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final listTampil = _laporanTersaring;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isCompact = constraints.maxWidth < 840;
+
+        final btnEksporCsv = SizedBox(
+          height: 42,
+          child: ElevatedButton.icon(
+            onPressed: _prosesEksporCsv,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0D9468),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.table_view_outlined, size: 18),
+            label: const Text(
+              'Ekspor Laporan CSV',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+            ),
+          ),
+        );
+
+        final notifBanner = AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _notifPesan == null
+              ? const SizedBox.shrink()
+              : Container(
+                  key: ValueKey(_notifPesan),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _notifIsError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _notifIsError ? const Color(0xFFFCA5A5) : const Color(0xFF6EE7B7),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _notifIsError ? Icons.info_outline_rounded : Icons.check_circle_outline_rounded,
+                        size: 18,
+                        color: _notifIsError ? const Color(0xFFDC2626) : const Color(0xFF059669),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _notifPesan!,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: _notifIsError ? const Color(0xFF991B1B) : const Color(0xFF065F46),
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setState(() => _notifPesan = null),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: _notifIsError ? const Color(0xFFDC2626) : const Color(0xFF059669),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        );
+
+        final filterCheckboxRow = InkWell(
+          onTap: () => setState(() => _hanyaCustomAtauPotongan = !_hanyaCustomAtauPotongan),
+          borderRadius: BorderRadius.circular(6),
+          child: Row(
+            mainAxisSize: isCompact ? MainAxisSize.max : MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: Checkbox(
+                  value: _hanyaCustomAtauPotongan,
+                  activeColor: const Color(0xFF4F46E5),
+                  side: const BorderSide(color: Color(0xFF94A3B8), width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                  onChanged: (val) => setState(() => _hanyaCustomAtauPotongan = val ?? false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (isCompact)
+                const Expanded(
+                  child: Text(
+                    'Hanya tampilkan transaksi dengan Jasa Custom / Catatan Potongan',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF334155),
+                    ),
+                  ),
+                )
+              else
+                const Text(
+                  'Hanya tampilkan transaksi dengan Jasa Custom / Catatan Potongan',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+            ],
+          ),
+        );
+
+        // ============================================================
+        // MODE HP / LAYAR SEMPIT (< 840 px): Kartu Riwayat Nota
+        // ============================================================
+        if (isCompact) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header Atas
+                const Text(
+                  'Laporan Keuangan & Riwayat Nota',
+                  style: TextStyle(
+                    fontSize: 18.5,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0A0A0A),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF334155)),
+                    const SizedBox(width: 6),
+                    Text(
+                      _tanggalHariIni,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                // Kartu Rekapitulasi & Ekspor CSV
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        'Rekapitulasi Nota & Catatan Transaksi',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0A0A0A),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Menampilkan rincian pembayaran, keterangan jasa custom, serta catatan potongan harga.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      ),
+                      const SizedBox(height: 12),
+                      btnEksporCsv,
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+                notifBanner,
+
+                // Kartu Filter Daftar Transaksi
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Daftar Transaksi Tercatat',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      filterCheckboxRow,
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Daftar Kartu Nota Mobile
+                if (_isLoading)
+                  const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (listTampil.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(Icons.receipt_long_outlined, size: 26, color: Color(0xFF64748B)),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _hanyaCustomAtauPotongan
+                              ? 'Tidak Ada Transaksi Khusus'
+                              : 'Belum Ada Riwayat Nota Tercatat',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Setiap pembayaran di Kasir POS akan otomatis muncul di sini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: listTampil.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) => _buildMobileNotaCard(listTampil[index]),
+                  ),
+              ],
+            ),
+          );
+        }
+
+        // ============================================================
+        // MODE TABLET & DESKTOP (>= 840 px): Tabel 6 Kolom
+        // ============================================================
+        final targetHeight = constraints.maxHeight > 660 ? constraints.maxHeight : 660.0;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(32, 26, 32, 28),
+          child: SizedBox(
+            height: targetHeight - 54,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. HEADER ATAS
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Laporan Keuangan & Riwayat Nota',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0A0A0A),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        const Icon(Icons.calendar_today_outlined, size: 17, color: Color(0xFF334155)),
+                        const SizedBox(width: 8),
+                        Text(
+                          _tanggalHariIni,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF334155),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // 2. KARTU REKAPITULASI & TOMBOL EKSPOR CSV
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Rekapitulasi Nota & Catatan Transaksi',
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0A0A0A),
+                              ),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Menampilkan rincian pembayaran, keterangan jasa custom, serta catatan potongan harga',
+                              style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      btnEksporCsv,
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+                notifBanner,
+
+                // 3. KARTU TABEL DAFTAR TRANSAKSI TERCATAT
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Daftar Transaksi Tercatat',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              filterCheckboxRow,
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+                        // Header 6 Kolom Tabel
+                        Container(
+                          color: const Color(0xFFF8FAFC),
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+                          child: const Row(
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  'NO. NOTA &\nWAKTU',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.3,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 4,
+                                child: Text(
+                                  'RINCIAN JASA/PRODUK',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.3,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 4,
+                                child: Text(
+                                  'CATATAN KASIR',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.3,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'KOMPONEN\nJASA',
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'KOMPONEN\nBARANG',
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'TOTAL\nBAYAR',
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+                        // Isi Daftar Nota
+                        Expanded(
+                          child: _isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : listTampil.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 56,
+                                            height: 56,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFF1F5F9),
+                                              borderRadius: BorderRadius.circular(14),
+                                            ),
+                                            child: const Icon(Icons.receipt_long_outlined, size: 28, color: Color(0xFF64748B)),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            _hanyaCustomAtauPotongan
+                                                ? 'Tidak Ada Transaksi dengan Jasa Custom / Catatan'
+                                                : 'Belum Ada Riwayat Nota Tercatat',
+                                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          const Text(
+                                            'Setiap pembayaran yang diselesaikan di layar Kasir POS akan otomatis muncul di sini.',
+                                            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      itemCount: listTampil.length,
+                                      separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                                      itemBuilder: (context, index) {
+                                        final nota = listTampil[index];
+                                        return Material(
+                                          color: Colors.white,
+                                          child: InkWell(
+                                            onTap: () => _bukaDetailNota(nota),
+                                            hoverColor: const Color(0xFFF8FAFC),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                                              child: Row(
+                                                crossAxisAlignment: CrossAxisAlignment.center,
+                                                children: [
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.only(right: 10),
+                                                      child: Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Text(
+                                                            nota.noNota,
+                                                            style: const TextStyle(
+                                                              fontSize: 12.5,
+                                                              fontWeight: FontWeight.bold,
+                                                              color: Color(0xFF0F172A),
+                                                            ),
+                                                          ),
+                                                          const SizedBox(height: 4),
+                                                          Text(
+                                                            _formatJamWib(nota.tanggal),
+                                                            style: const TextStyle(
+                                                              fontSize: 11.5,
+                                                              color: Color(0xFF94A3B8),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 4,
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.only(right: 14),
+                                                      child: Text(
+                                                        nota.ringkasanItemText,
+                                                        style: const TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.bold,
+                                                          height: 1.35,
+                                                          color: Color(0xFF0F172A),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 4,
+                                                    child: Padding(
+                                                      padding: const EdgeInsets.only(right: 14),
+                                                      child: nota.catatan.trim().isNotEmpty
+                                                          ? Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                                              decoration: BoxDecoration(
+                                                                color: const Color(0xFFFFFBEB),
+                                                                borderRadius: BorderRadius.circular(10),
+                                                                border: Border.all(color: const Color(0xFFFDE68A)),
+                                                              ),
+                                                              child: Row(
+                                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                                children: [
+                                                                  const Padding(
+                                                                    padding: EdgeInsets.only(top: 1),
+                                                                    child: Icon(
+                                                                      Icons.edit_square,
+                                                                      size: 14,
+                                                                      color: Color(0xFFD97706),
+                                                                    ),
+                                                                  ),
+                                                                  const SizedBox(width: 8),
+                                                                  Expanded(
+                                                                    child: Text(
+                                                                      nota.catatan,
+                                                                      style: const TextStyle(
+                                                                        fontSize: 12,
+                                                                        height: 1.35,
+                                                                        color: Color(0xFF78350F),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            )
+                                                          : const Text(
+                                                              'Tidak ada catatan khusus',
+                                                              style: TextStyle(
+                                                                fontSize: 12,
+                                                                fontStyle: FontStyle.italic,
+                                                                color: Color(0xFF94A3B8),
+                                                              ),
+                                                            ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Align(
+                                                      alignment: Alignment.centerRight,
+                                                      child: Text(
+                                                        _formatRupiah(nota.komponenJasa),
+                                                        style: const TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: Color(0xFF0284C7),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Align(
+                                                      alignment: Alignment.centerRight,
+                                                      child: Text(
+                                                        _formatRupiah(nota.komponenBarang),
+                                                        style: const TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: Color(0xFF4F46E5),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 2,
+                                                    child: Align(
+                                                      alignment: Alignment.centerRight,
+                                                      child: Text(
+                                                        _formatRupiah(nota.totalBayar),
+                                                        style: const TextStyle(
+                                                          fontSize: 14,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: Color(0xFF0F172A),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
