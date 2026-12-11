@@ -17,6 +17,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   List<LaporanModel> _semuaLaporan = [];
   TokoModel? _profilToko;
   bool _isLoading = true;
+  bool _sedangEkspor = false;
   bool _hanyaCustomAtauPotongan = false;
 
   String? _notifPesan;
@@ -99,7 +100,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
       _notifPesan = pesan;
       _notifIsError = isError;
     });
-    _notifTimer = Timer(const Duration(milliseconds: 3800), () {
+    _notifTimer = Timer(const Duration(milliseconds: 4200), () {
       if (mounted) setState(() => _notifPesan = null);
     });
   }
@@ -109,14 +110,43 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     return _semuaLaporan.where((e) => e.memilikiJasaCustomAtauCatatan).toList();
   }
 
-  Future<void> _prosesEksporCsv() async {
-    final hasil = await _controller.eksporLaporanCsv(_laporanTersaring);
-    if (hasil == null) return;
-    if (hasil.startsWith('SUKSES:')) {
-      final path = hasil.replaceFirst('SUKSES:', '');
-      _tampilkanNotif('Laporan CSV berhasil diekspor ke: $path');
-    } else {
-      _tampilkanNotif(hasil, isError: true);
+  Future<void> _prosesEksporExcel() async {
+    if (_sedangEkspor) return;
+    setState(() => _sedangEkspor = true);
+    try {
+      final hasil = await _controller.eksporLaporanExcel(
+        _laporanTersaring,
+        profilToko: _profilToko,
+      );
+      if (!mounted || hasil == null) return;
+      if (hasil.startsWith('SUKSES:')) {
+        final path = hasil.replaceFirst('SUKSES:', '');
+        _tampilkanNotif('Laporan Excel (.xlsx) berhasil disimpan ke: $path');
+      } else {
+        _tampilkanNotif(hasil, isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _sedangEkspor = false);
+    }
+  }
+
+  Future<void> _prosesEksporPdf() async {
+    if (_sedangEkspor) return;
+    setState(() => _sedangEkspor = true);
+    try {
+      final hasil = await _controller.eksporLaporanPdf(
+        _laporanTersaring,
+        profilToko: _profilToko,
+      );
+      if (!mounted || hasil == null) return;
+      if (hasil.startsWith('SUKSES:')) {
+        final path = hasil.replaceFirst('SUKSES:', '');
+        _tampilkanNotif('Laporan PDF berhasil disimpan ke: $path');
+      } else {
+        _tampilkanNotif(hasil, isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _sedangEkspor = false);
     }
   }
 
@@ -354,7 +384,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Baris Atas: No Nota + Jam + Icon Detail
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -389,7 +418,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
               const SizedBox(height: 10),
 
-              // Rincian Item
               Text(
                 nota.ringkasanItemText,
                 style: const TextStyle(
@@ -400,7 +428,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                 ),
               ),
 
-              // Catatan Pengerjaan / Potongan (jika ada)
               if (nota.catatan.trim().isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
@@ -431,7 +458,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
               const SizedBox(height: 12),
 
-              // Kotak Rincian Nominal (Jasa, Barang, Total Bayar)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
@@ -524,20 +550,39 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 840;
 
-        final btnEksporCsv = SizedBox(
+        final btnEksporExcel = SizedBox(
           height: 42,
           child: ElevatedButton.icon(
-            onPressed: _prosesEksporCsv,
+            onPressed: _sedangEkspor ? null : _prosesEksporExcel,
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0D9468),
               foregroundColor: Colors.white,
               elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            icon: const Icon(Icons.table_view_outlined, size: 18),
+            icon: const Icon(Icons.table_chart_outlined, size: 18),
             label: const Text(
-              'Ekspor Laporan CSV',
+              'Ekspor Excel (.xlsx)',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+            ),
+          ),
+        );
+
+        final btnEksporPdf = SizedBox(
+          height: 42,
+          child: ElevatedButton.icon(
+            onPressed: _sedangEkspor ? null : _prosesEksporPdf,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFBE123C),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            label: const Text(
+              'Ekspor PDF',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
             ),
           ),
@@ -641,7 +686,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Header Atas
                 const Text(
                   'Laporan Keuangan & Riwayat Nota',
                   style: TextStyle(
@@ -664,7 +708,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
                 const SizedBox(height: 14),
 
-                // Kartu Rekapitulasi & Ekspor CSV
+                // Kartu Rekapitulasi & Ekspor Excel / PDF
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -691,11 +735,17 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Menampilkan rincian pembayaran, keterangan jasa custom, serta catatan potongan harga.',
+                        'Unduh rekap rincian pembayaran, omzet, dan estimasi laba bersih dalam format Excel atau PDF.',
                         style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                       ),
                       const SizedBox(height: 12),
-                      btnEksporCsv,
+                      Row(
+                        children: [
+                          Expanded(child: btnEksporExcel),
+                          const SizedBox(width: 10),
+                          Expanded(child: btnEksporPdf),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -703,7 +753,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                 const SizedBox(height: 14),
                 notifBanner,
 
-                // Kartu Filter Daftar Transaksi
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -730,7 +779,6 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
                 const SizedBox(height: 12),
 
-                // Daftar Kartu Nota Mobile
                 if (_isLoading)
                   const Padding(
                     padding: EdgeInsets.all(32),
@@ -828,7 +876,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
                 const SizedBox(height: 18),
 
-                // 2. KARTU REKAPITULASI & TOMBOL EKSPOR CSV
+                // 2. KARTU REKAPITULASI & TOMBOL EKSPOR EXCEL / PDF
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
                   decoration: BoxDecoration(
@@ -859,14 +907,21 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                             ),
                             SizedBox(height: 4),
                             Text(
-                              'Menampilkan rincian pembayaran, keterangan jasa custom, serta catatan potongan harga',
+                              'Unduh rekap rincian pembayaran, omzet, dan estimasi laba bersih dalam format Excel atau PDF',
                               style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(width: 16),
-                      btnEksporCsv,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          btnEksporExcel,
+                          const SizedBox(width: 10),
+                          btnEksporPdf,
+                        ],
+                      ),
                     ],
                   ),
                 ),

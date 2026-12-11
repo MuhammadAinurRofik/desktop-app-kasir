@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:io';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../../controllers/kasir_controller.dart';
 import '../../models/jasa_model.dart';
 import '../../models/kategori_model.dart';
@@ -8,6 +9,7 @@ import '../../models/stok_model.dart';
 import '../../models/toko_model.dart';
 import '../../models/user_model.dart';
 import '../../services/sheets_sync_service.dart';
+import '../../services/struk_service.dart';
 import '../auth/login.dart';
 
 class KasirPosView extends StatefulWidget {
@@ -414,8 +416,490 @@ class _KasirPosViewState extends State<KasirPosView> {
         content: Text(pesan, style: const TextStyle(fontWeight: FontWeight.w600)),
         backgroundColor: isError ? const Color(0xFFDC2626) : const Color(0xFF0F172A),
         behavior: SnackBarBehavior.floating,
-        duration: const Duration(milliseconds: 2200),
+        duration: const Duration(milliseconds: 2400),
       ),
+    );
+  }
+
+  // =========================================================================
+  // DIALOG CETAK PRINTER THERMAL BLUETOOTH & KIRIM WHATSAPP
+  // =========================================================================
+
+  Future<void> _bukaDialogPrinterThermal(LaporanModel nota) async {
+    final isMobile = StrukService.instance.isMobilePlatform;
+    List<BluetoothInfo> daftarPrinter = [];
+    String? errorBluetooth;
+    bool sedangMemuat = isMobile;
+    bool sedangCetak = false;
+    bool ukuran80mm = false;
+    String? macTerpilih = StrukService.instance.connectedMacAddress;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setStateDialog) {
+            Future<void> muatPrinterMobile() async {
+              setStateDialog(() {
+                sedangMemuat = true;
+                errorBluetooth = null;
+              });
+              try {
+                final list = await StrukService.instance.ambilDaftarPrinterBluetooth();
+                if (!ctx.mounted) return;
+                setStateDialog(() {
+                  daftarPrinter = list;
+                  if (macTerpilih == null && list.isNotEmpty) {
+                    macTerpilih = list.first.macAdress;
+                  }
+                  sedangMemuat = false;
+                });
+              } catch (e) {
+                if (!ctx.mounted) return;
+                setStateDialog(() {
+                  errorBluetooth = e.toString().replaceFirst('Exception: ', '');
+                  sedangMemuat = false;
+                });
+              }
+            }
+
+            if (isMobile && sedangMemuat && daftarPrinter.isEmpty && errorBluetooth == null) {
+              Future.microtask(muatPrinterMobile);
+            }
+
+            return AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              title: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.print_rounded, color: Color(0xFF0F172A), size: 22),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isMobile ? 'Cetak Printer Thermal Bluetooth' : 'Cetak Printer Thermal / Kasir',
+                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: sedangCetak ? null : () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close, size: 20),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 430,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Lebar Kertas Thermal:',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('58 mm (Standar)', style: TextStyle(fontSize: 12)),
+                          selected: !ukuran80mm,
+                          selectedColor: _accentAmber,
+                          onSelected: (_) => setStateDialog(() => ukuran80mm = false),
+                        ),
+                        ChoiceChip(
+                          label: const Text('80 mm (Lebar)', style: TextStyle(fontSize: 12)),
+                          selected: ukuran80mm,
+                          selectedColor: _accentAmber,
+                          onSelected: (_) => setStateDialog(() => ukuran80mm = true),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // MODE DESKTOP (WINDOWS / MACOS): Gunakan Printer Sistem (USB / Bluetooth terpasang)
+                    if (!isMobile) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Mode Desktop / Windows',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                            ),
+                            SizedBox(height: 4),
+                            Text(
+                              'Klik "Pilih Printer & Cetak" untuk mencetak langsung ke printer thermal USB maupun Bluetooth yang terhubung ke Windows.',
+                              style: TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ]
+                    // MODE MOBILE (ANDROID / iOS): Daftar Printer Bluetooth
+                    else ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Perangkat Printer Terpasang (Paired):',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                          ),
+                          TextButton.icon(
+                            onPressed: sedangMemuat || sedangCetak ? null : muatPrinterMobile,
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Refresh', style: TextStyle(fontSize: 12)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (sedangMemuat)
+                        const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (errorBluetooth != null)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                          ),
+                          child: Text(
+                            errorBluetooth!,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+                          ),
+                        )
+                      else if (daftarPrinter.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: const Text(
+                            'Belum ada printer Bluetooth yang terhubung.\nSilakan pairing printer thermal Anda di Pengaturan Bluetooth HP terlebih dahulu, lalu tekan Refresh.',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                          ),
+                        )
+                      else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 200),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: daftarPrinter.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemBuilder: (context, idx) {
+                              final bt = daftarPrinter[idx];
+                              final aktif = macTerpilih == bt.macAdress;
+                              return InkWell(
+                                onTap: () => setStateDialog(() => macTerpilih = bt.macAdress),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: aktif ? _accentAmberSoft : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: aktif ? _accentAmber : const Color(0xFFE2E8F0),
+                                      width: aktif ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.bluetooth_connected_rounded,
+                                        size: 20,
+                                        color: aktif ? const Color(0xFFD97706) : const Color(0xFF64748B),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              bt.name,
+                                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                            ),
+                                            Text(
+                                              bt.macAdress,
+                                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (aktif)
+                                        const Icon(Icons.check_circle_rounded, color: _checkoutGreen, size: 20),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: sedangCetak ? null : () => Navigator.pop(ctx),
+                  child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+                ),
+                ElevatedButton.icon(
+                  onPressed: (sedangCetak || (isMobile && macTerpilih == null))
+                      ? null
+                      : () async {
+                          setStateDialog(() {
+                            sedangCetak = true;
+                            errorBluetooth = null;
+                          });
+                          try {
+                            if (!isMobile) {
+                              final dicetak = await StrukService.instance.cetakViaPrinterSistem(
+                                nota: nota,
+                                profilToko: _profilToko,
+                                ukuran80mm: ukuran80mm,
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (dicetak) {
+                                _tampilkanSnack('Struk ${nota.noNota} dikirim ke printer!');
+                              }
+                            } else {
+                              await StrukService.instance.cetakKePrinterThermal(
+                                nota: nota,
+                                profilToko: _profilToko,
+                                macAddress: macTerpilih!,
+                                ukuran80mm: ukuran80mm,
+                              );
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _tampilkanSnack('Struk ${nota.noNota} berhasil dicetak ke printer thermal!');
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setStateDialog(() {
+                                sedangCetak = false;
+                                errorBluetooth = e.toString().replaceFirst('Exception: ', '');
+                              });
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.print_rounded, size: 18),
+                  label: Text(
+                    sedangCetak
+                        ? 'Menyiapkan...'
+                        : (isMobile ? 'Cetak Sekarang' : 'Pilih Printer & Cetak'),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _bukaDialogKirimWhatsApp(LaporanModel nota) async {
+    final noWaCtrl = TextEditingController();
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Expanded(
+              child: Text(
+                'Kirim Struk Digital via WhatsApp',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.pop(ctx),
+              icon: const Icon(Icons.close, size: 20),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Nomor WhatsApp Pelanggan (Opsional)',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: noWaCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  hintText: 'Contoh: 081234567890 (kosongkan untuk pilih kontak)',
+                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  prefixIcon: const Icon(Icons.phone_android_rounded, size: 18),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: const Text(
+                  'Teks nota lengkap berisi rincian item, total bayar, dan kembalian akan otomatis disiapkan di kolom chat WhatsApp.',
+                  style: TextStyle(fontSize: 11.5, color: Color(0xFF166534), height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              final noWa = noWaCtrl.text.trim();
+              Navigator.pop(ctx);
+              try {
+                await StrukService.instance.kirimStrukKeWhatsApp(
+                  nota: nota,
+                  profilToko: _profilToko,
+                  nomorWaPelanggan: noWa,
+                );
+              } catch (e) {
+                _tampilkanSnack(
+                  e.toString().replaceFirst('Exception: ', ''),
+                  isError: true,
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF16A34A),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.send_rounded, size: 17),
+            label: const Text('Buka WhatsApp', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Deretan 3 Tombol Cetak Struk (Thermal Bluetooth, PDF/Bagikan, WhatsApp)
+  Widget _buildBarisAksiCetakStruk(LaporanModel nota) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'CETAK & BAGIKAN STRUK TRANSAKSI',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.4,
+            color: Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            // 1. Printer Thermal Bluetooth
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _bukaDialogPrinterThermal(nota),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0F172A),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.print_rounded, size: 17, color: Color(0xFF0F172A)),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Thermal BT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // 2. PDF / Share File
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    await StrukService.instance.buatDanBagikanStrukPdf(
+                      nota: nota,
+                      profilToko: _profilToko,
+                    );
+                  } catch (e) {
+                    _tampilkanSnack('Gagal membuat struk PDF: $e', isError: true);
+                  }
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFBE123C),
+                  side: const BorderSide(color: Color(0xFFFECDD3)),
+                  backgroundColor: const Color(0xFFFFF1F2),
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.picture_as_pdf_rounded, size: 17, color: Color(0xFFBE123C)),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Struk PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // 3. WhatsApp
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _bukaDialogKirimWhatsApp(nota),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF15803D),
+                  side: const BorderSide(color: Color(0xFFBBF7D0)),
+                  backgroundColor: const Color(0xFFF0FDF4),
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.chat_rounded, size: 17, color: Color(0xFF16A34A)),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -482,7 +966,7 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                               ),
                               Text(
-                                'Mode lihat riwayat nota',
+                                'Klik nota untuk pratinjau & cetak ulang struk',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
@@ -665,7 +1149,7 @@ class _KasirPosViewState extends State<KasirPosView> {
     );
   }
 
-  /// Modal Pratinjau Struk Read-Only
+  /// Modal Pratinjau Struk Read-Only + Cetak Ulang Struk
   Future<void> _bukaDetailStrukReadOnly(LaporanModel nota) async {
     final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = _profilToko?.alamat ?? '';
@@ -681,7 +1165,7 @@ class _KasirPosViewState extends State<KasirPosView> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text(
-              'Detail Struk Transaksi',
+              'Detail & Cetak Ulang Struk',
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
             ),
             IconButton(
@@ -691,93 +1175,100 @@ class _KasirPosViewState extends State<KasirPosView> {
           ],
         ),
         content: SizedBox(
-          width: 400,
+          width: 410,
           child: SingleChildScrollView(
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_adaLogoToko) ...[
-                    Center(
-                      child: _buildLogoTokoKotak(size: 44),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  Text(
-                    namaUsaha.toUpperCase(),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
-                  if (alamatUsaha.isNotEmpty)
-                    Text(
-                      alamatUsaha,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    ),
-                  if (telpUsaha.isNotEmpty)
-                    Text(
-                      'WA/Telp: $telpUsaha',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                    ),
-                  const Divider(height: 20),
-                  _barisStruk('No. Nota', nota.noNota, isBold: true),
-                  const SizedBox(height: 4),
-                  _barisStruk('Waktu', _formatTanggalJam(nota.tanggal)),
-                  const SizedBox(height: 4),
-                  _barisStruk('Kasir', nota.namaKasir),
-                  const SizedBox(height: 4),
-                  _barisStruk('Pelanggan', nota.namaPelanggan),
-                  const Divider(height: 20),
-                  ...nota.items.map(
-                    (i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${i.qty}x ${i.namaItem}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
-                            ),
-                          ),
-                          Text(
-                            _formatRupiah(i.subtotal),
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_adaLogoToko) ...[
+                        Center(
+                          child: _buildLogoTokoKotak(size: 44),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Text(
+                        namaUsaha.toUpperCase(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                       ),
-                    ),
+                      if (alamatUsaha.isNotEmpty)
+                        Text(
+                          alamatUsaha,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        ),
+                      if (telpUsaha.isNotEmpty)
+                        Text(
+                          'WA/Telp: $telpUsaha',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                        ),
+                      const Divider(height: 20),
+                      _barisStruk('No. Nota', nota.noNota, isBold: true),
+                      const SizedBox(height: 4),
+                      _barisStruk('Waktu', _formatTanggalJam(nota.tanggal)),
+                      const SizedBox(height: 4),
+                      _barisStruk('Kasir', nota.namaKasir),
+                      const SizedBox(height: 4),
+                      _barisStruk('Pelanggan', nota.namaPelanggan),
+                      const Divider(height: 20),
+                      ...nota.items.map(
+                        (i) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${i.qty}x ${i.namaItem}',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                                ),
+                              ),
+                              Text(
+                                _formatRupiah(i.subtotal),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (nota.catatan.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: _accentAmberSoft,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: _accentAmberBorder),
+                          ),
+                          child: Text(
+                            'Catatan: ${nota.catatan}',
+                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF78350F)),
+                          ),
+                        ),
+                      ],
+                      const Divider(height: 20),
+                      _barisStruk('Total Bayar', _formatRupiah(nota.totalBayar), isBold: true, fontSize: 13.5),
+                      const SizedBox(height: 4),
+                      _barisStruk('Dibayar (${nota.metodeBayar})', _formatRupiah(nota.uangDiterima)),
+                      const SizedBox(height: 4),
+                      _barisStruk('Kembalian', _formatRupiah(nota.kembalian)),
+                    ],
                   ),
-                  if (nota.catatan.trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: _accentAmberSoft,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _accentAmberBorder),
-                      ),
-                      child: Text(
-                        'Catatan: ${nota.catatan}',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF78350F)),
-                      ),
-                    ),
-                  ],
-                  const Divider(height: 20),
-                  _barisStruk('Total Bayar', _formatRupiah(nota.totalBayar), isBold: true, fontSize: 13.5),
-                  const SizedBox(height: 4),
-                  _barisStruk('Dibayar (${nota.metodeBayar})', _formatRupiah(nota.uangDiterima)),
-                  const SizedBox(height: 4),
-                  _barisStruk('Kembalian', _formatRupiah(nota.kembalian)),
-                ],
-              ),
+                ),
+                const SizedBox(height: 14),
+                _buildBarisAksiCetakStruk(nota),
+              ],
             ),
           ),
         ),
@@ -1152,7 +1643,7 @@ class _KasirPosViewState extends State<KasirPosView> {
     );
   }
 
-  /// Modal Struk Transaksi Berhasil
+  /// Modal Struk Transaksi Berhasil + Cetak Thermal Bluetooth / PDF / WhatsApp
   Future<void> _bukaModalStrukBerhasil(LaporanModel nota) async {
     final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = _profilToko?.alamat ?? '';
@@ -1164,7 +1655,7 @@ class _KasirPosViewState extends State<KasirPosView> {
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         content: SizedBox(
-          width: 400,
+          width: 410,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1273,6 +1764,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 14),
+                _buildBarisAksiCetakStruk(nota),
               ],
             ),
           ),
