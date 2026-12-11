@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/jasa_model.dart';
 import '../models/laporan_model.dart';
+import '../models/role_model.dart';
 import '../models/stok_model.dart';
 import '../models/toko_model.dart';
 import 'app_storage_service.dart';
@@ -19,6 +20,7 @@ class SheetsSyncService {
   Timer? _timerJasa;
   Timer? _timerTransaksi;
   Timer? _timerAkun;
+  Timer? _timerRole;
 
   bool _sedangTarikData = false;
   DateTime? _terakhirTarikSukses;
@@ -63,6 +65,14 @@ class SheetsSyncService {
     _timerAkun?.cancel();
     _timerAkun = Timer(const Duration(milliseconds: 1200), () {
       sinkronkanAkunSaja();
+    });
+  }
+
+  void jadwalkanSyncRole() {
+    if (_sedangTarikData) return;
+    _timerRole?.cancel();
+    _timerRole = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanRoleSaja();
     });
   }
 
@@ -398,7 +408,62 @@ class SheetsSyncService {
       }
 
       // ---------------------------------------------------------------------
-      // E. Sinkronkan Data Akun Pengguna (Ter-hash SHA-256) dari Cloud ke Lokal
+      // E. Sinkronkan Data Role & Hak Akses dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      final List<dynamic> cloudRole = decoded['role'] ?? [];
+      if (cloudRole.isNotEmpty) {
+        final Set<String> roleCloudLower = {};
+
+        for (final row in cloudRole) {
+          if (row is! List || row.length < 3) continue;
+          final namaRole = row[0].toString().trim();
+          final deskripsi = row[1].toString().trim();
+          final hakAksesStr = row[2].toString().trim();
+          final roleSistemStr =
+              row.length >= 4 ? row[3].toString().trim().toLowerCase() : '';
+
+          if (namaRole.isEmpty) continue;
+          roleCloudLower.add(namaRole.toLowerCase());
+
+          final isSystem = roleSistemStr == 'ya' ||
+              roleSistemStr == '1' ||
+              roleSistemStr == 'true' ||
+              namaRole.toLowerCase() == 'admin' ||
+              namaRole.toLowerCase() == 'kasir';
+
+          final listAkses = hakAksesStr.isEmpty
+              ? <String>[]
+              : hakAksesStr
+                  .split(',')
+                  .map((e) => e.trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList();
+
+          await db.upsertRoleDariCloud(
+            RoleModel(
+              namaRole: namaRole,
+              deskripsi: deskripsi,
+              hakAkses: listAkses,
+              isSystemRole: isSystem,
+            ),
+          );
+        }
+
+        // Hapus role custom lokal yang sudah dihapus dari Google Sheets
+        if (roleCloudLower.isNotEmpty) {
+          final lokalRoles = await db.getAllRoles();
+          for (final r in lokalRoles) {
+            if (!r.isSystemRole &&
+                r.id != null &&
+                !roleCloudLower.contains(r.namaRole.trim().toLowerCase())) {
+              await db.deleteRole(r.id!);
+            }
+          }
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // F. Sinkronkan Data Akun Pengguna (Ter-hash SHA-256) dari Cloud ke Lokal
       // ---------------------------------------------------------------------
       final List<dynamic> cloudAkun = decoded['akun'] ?? [];
       if (cloudAkun.isNotEmpty) {
@@ -410,12 +475,14 @@ class SheetsSyncService {
           final nama = row[0].toString().trim();
           final username = row[1].toString().trim().toLowerCase();
           final passwordHash = row[2].toString().trim();
-          final roleRaw = row[3].toString().trim().toLowerCase();
-          final role = roleRaw == 'admin' ? 'admin' : 'kasir';
+          final roleRaw = row[3].toString().trim();
+          final role = roleRaw.isEmpty ? 'kasir' : roleRaw;
 
           if (username.isEmpty || passwordHash.isEmpty) continue;
           usernameCloud.add(username);
-          if (role == 'admin') adaAdminDiCloud = true;
+          if (role.toLowerCase() == 'admin' || role.toLowerCase() == 'owner') {
+            adaAdminDiCloud = true;
+          }
 
           await db.upsertUserDariCloud(
             nama: nama.isEmpty ? username : nama,
@@ -448,6 +515,55 @@ class SheetsSyncService {
   // =========================================================================
   // 2. KIRIM DATA DARI LOKAL KE GOOGLE SHEETS (doPost)
   // =========================================================================
+  Future<String?> sinkronkanRoleSaja() async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final daftarRole = await DatabaseService.instance.getAllRoles();
+      if (daftarRole.isEmpty) return null;
+
+      final roleRows = daftarRole.map((r) {
+        return [
+          r.namaRole,
+          r.deskripsi,
+          r.hakAksesString,
+          r.isSystemRole ? 'Ya' : 'Tidak',
+          DateTime.now().toIso8601String(),
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Role',
+              'mode': 'replace',
+              'allow_empty': false,
+              'headers': [
+                'Nama Role',
+                'Deskripsi',
+                'Hak Akses',
+                'Role Sistem',
+                'Terakhir Update'
+              ],
+              'rows': roleRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Role (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Role.';
+    }
+  }
+
   Future<String?> sinkronkanAkunSaja() async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
@@ -463,7 +579,7 @@ class SheetsSyncService {
           u.nama,
           u.username.trim().toLowerCase(),
           DatabaseService.hashPassword(u.password),
-          u.role.name, // 'admin' atau 'kasir'
+          u.roleRaw, // Menyimpan nama role dinamis (admin, kasir, atau role custom)
           DateTime.now().toIso8601String(),
         ];
       }).toList();
@@ -762,6 +878,7 @@ class SheetsSyncService {
     await sinkronkanJasaSaja();
     await sinkronkanTransaksiSaja();
     await sinkronkanProfilUsaha();
+    await sinkronkanRoleSaja();
     await sinkronkanAkunSaja();
     return null;
   }

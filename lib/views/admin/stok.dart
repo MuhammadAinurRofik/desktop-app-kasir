@@ -4,11 +4,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/stok_controller.dart';
 import '../../models/kategori_model.dart';
+import '../../models/role_model.dart';
 import '../../models/stok_model.dart';
+import '../../models/user_model.dart';
 import '../../services/sheets_sync_service.dart';
 
 class AdminStokView extends StatefulWidget {
-  const AdminStokView({super.key});
+  final UserModel? currentUser;
+
+  const AdminStokView({super.key, this.currentUser});
 
   @override
   State<AdminStokView> createState() => _AdminStokViewState();
@@ -27,6 +31,12 @@ class _AdminStokViewState extends State<AdminStokView> {
   bool _notifIsError = false;
   Timer? _notifTimer;
 
+  bool get _bolehLihatModal =>
+      widget.currentUser?.punyaAkses(AppPermissions.lihatHargaModal) ?? true;
+
+  bool get _bolehKelolaStok =>
+      widget.currentUser?.punyaAkses(AppPermissions.kelolaStok) ?? true;
+
   final List<String> _opsiSatuan = const [
     'pcs',
     'unit',
@@ -43,17 +53,34 @@ class _AdminStokViewState extends State<AdminStokView> {
   ];
 
   final List<String> _namaHari = const [
-    'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu'
   ];
 
   final List<String> _namaBulanSingkat = const [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des'
   ];
 
   @override
   void initState() {
     super.initState();
+    _tampilkanHargaModal = _bolehLihatModal;
     _inisialisasiStok();
   }
 
@@ -77,7 +104,8 @@ class _AdminStokViewState extends State<AdminStokView> {
     if (!mounted) return;
 
     final listNamaKat = dataKat.map((e) => e.nama).toList();
-    if (_kategoriTerpilih != 'Semua' && !listNamaKat.contains(_kategoriTerpilih)) {
+    if (_kategoriTerpilih != 'Semua' &&
+        !listNamaKat.contains(_kategoriTerpilih)) {
       _kategoriTerpilih = 'Semua';
     }
 
@@ -120,10 +148,12 @@ class _AdminStokViewState extends State<AdminStokView> {
 
   List<StokModel> get _stokTersaring {
     return _semuaStok.where((item) {
-      final cocokKata = item.nama.toLowerCase().contains(_kataKunci.toLowerCase()) ||
-          item.kode.toLowerCase().contains(_kataKunci.toLowerCase()) ||
-          item.kategori.toLowerCase().contains(_kataKunci.toLowerCase());
-      final cocokKategori = _kategoriTerpilih == 'Semua' || item.kategori == _kategoriTerpilih;
+      final cocokKata =
+          item.nama.toLowerCase().contains(_kataKunci.toLowerCase()) ||
+              item.kode.toLowerCase().contains(_kataKunci.toLowerCase()) ||
+              item.kategori.toLowerCase().contains(_kataKunci.toLowerCase());
+      final cocokKategori = _kategoriTerpilih == 'Semua' ||
+          item.kategori == _kategoriTerpilih;
       return cocokKata && cocokKategori;
     }).toList();
   }
@@ -183,9 +213,11 @@ class _AdminStokViewState extends State<AdminStokView> {
       return const Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.add_photo_alternate_outlined, size: 24, color: Color(0xFF94A3B8)),
+          Icon(Icons.add_photo_alternate_outlined,
+              size: 24, color: Color(0xFF94A3B8)),
           SizedBox(height: 2),
-          Text('No Foto', style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+          Text('No Foto',
+              style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
         ],
       );
     }
@@ -211,10 +243,12 @@ class _AdminStokViewState extends State<AdminStokView> {
       );
     }
 
-    return const Icon(Icons.inventory_2_outlined, size: 24, color: Color(0xFF94A3B8));
+    return const Icon(Icons.inventory_2_outlined,
+        size: 24, color: Color(0xFF94A3B8));
   }
 
   Future<void> _bukaDialogKelolaKategori() async {
+    if (!_bolehKelolaStok) return;
     final katBaruCtrl = TextEditingController();
     String? errorKat;
 
@@ -225,7 +259,8 @@ class _AdminStokViewState extends State<AdminStokView> {
           builder: (ctx, setStateDialog) {
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
               titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -233,12 +268,16 @@ class _AdminStokViewState extends State<AdminStokView> {
                   const Expanded(
                     child: Text(
                       'Kelola Kategori Produk',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0A0A0A)),
                     ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.close,
+                        size: 20, color: Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -254,7 +293,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ),
                     const SizedBox(height: 14),
                     if (errorKat != null) ...[
-                      Text(errorKat!, style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                      Text(errorKat!,
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFFDC2626))),
                       const SizedBox(height: 6),
                     ],
                     Row(
@@ -267,9 +308,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                               style: const TextStyle(fontSize: 13),
                               decoration: InputDecoration(
                                 hintText: 'Nama kategori baru...',
-                                hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                hintStyle: const TextStyle(
+                                    fontSize: 12.5, color: Color(0xFF94A3B8)),
+                                contentPadding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10)),
                               ),
                             ),
                           ),
@@ -279,7 +323,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                           height: 42,
                           child: ElevatedButton.icon(
                             onPressed: () async {
-                              final err = await _stokController.tambahKategoriBaru(katBaruCtrl.text);
+                              final err = await _stokController
+                                  .tambahKategoriBaru(katBaruCtrl.text);
                               if (err != null) {
                                 setStateDialog(() => errorKat = err);
                                 return;
@@ -292,10 +337,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF3C4E4C),
                               foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
                             ),
                             icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Tambah', style: TextStyle(fontSize: 12.5)),
+                            label: const Text('Tambah',
+                                style: TextStyle(fontSize: 12.5)),
                           ),
                         ),
                       ],
@@ -308,23 +355,31 @@ class _AdminStokViewState extends State<AdminStokView> {
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: _daftarKategoriDb.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                        separatorBuilder: (_, _) =>
+                            const Divider(height: 1, color: Color(0xFFF1F5F9)),
                         itemBuilder: (_, i) {
                           final kat = _daftarKategoriDb[i];
                           return ListTile(
                             dense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 4),
                             title: Text(
                               kat.nama,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                              style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1E293B)),
                             ),
                             trailing: IconButton(
                               tooltip: 'Hapus Kategori',
-                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFF94A3B8)),
-                              onPressed: (_daftarKategoriDb.length <= 1 || kat.id == null)
+                              icon: const Icon(Icons.delete_outline,
+                                  size: 18, color: Color(0xFF94A3B8)),
+                              onPressed: (_daftarKategoriDb.length <= 1 ||
+                                      kat.id == null)
                                   ? null
                                   : () async {
-                                      await _stokController.hapusKategori(kat.id!);
+                                      await _stokController
+                                          .hapusKategori(kat.id!);
                                       await _muatData();
                                       setStateDialog(() {});
                                     },
@@ -343,7 +398,9 @@ class _AdminStokViewState extends State<AdminStokView> {
     );
   }
 
-  Future<void> _bukaDialogUbahStok(StokModel item, {required bool isTambah}) async {
+  Future<void> _bukaDialogUbahStok(StokModel item,
+      {required bool isTambah}) async {
+    if (!_bolehKelolaStok) return;
     final qtyCtrl = TextEditingController(text: '1');
     String? errorText;
 
@@ -354,10 +411,14 @@ class _AdminStokViewState extends State<AdminStokView> {
           builder: (ctx, setStateDialog) {
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
               title: Text(
                 isTambah ? 'Tambah Stok Produk' : 'Kurangi Stok Produk',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0A0A0A)),
               ),
               content: SizedBox(
                 width: 360,
@@ -367,23 +428,30 @@ class _AdminStokViewState extends State<AdminStokView> {
                   children: [
                     Text(
                       item.nama,
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                      style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF1E293B)),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Kode: ${item.kode}  •  Sisa saat ini: ${item.stok} ${item.satuan}',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                      style: const TextStyle(
+                          fontSize: 12, color: Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 16),
                     if (errorText != null) ...[
-                      Text(errorText!, style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                      Text(errorText!,
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFFDC2626))),
                       const SizedBox(height: 8),
                     ],
                     Text(
                       isTambah
                           ? 'Jumlah (${item.satuan}) yang ditambahkan:'
                           : 'Jumlah (${item.satuan}) yang dikurangi:',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
                     TextField(
@@ -391,8 +459,10 @@ class _AdminStokViewState extends State<AdminStokView> {
                       keyboardType: TextInputType.number,
                       autofocus: true,
                       decoration: InputDecoration(
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
                       ),
                     ),
                   ],
@@ -401,23 +471,28 @@ class _AdminStokViewState extends State<AdminStokView> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal', style: TextStyle(color: Color(0xFF475569))),
+                  child: const Text('Batal',
+                      style: TextStyle(color: Color(0xFF475569))),
                 ),
                 ElevatedButton(
                   onPressed: () async {
                     final qty = int.tryParse(qtyCtrl.text) ?? 0;
                     if (qty <= 0) {
-                      setStateDialog(() => errorText = 'Masukkan jumlah minimal 1 ${item.satuan}.');
+                      setStateDialog(() => errorText =
+                          'Masukkan jumlah minimal 1 ${item.satuan}.');
                       return;
                     }
-                    await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
-                    final stokTerbaruList = await _stokController.ambilSemuaStok();
+                    await SheetsSyncService.instance
+                        .tarikDataDariSheets(paksa: true);
+                    final stokTerbaruList =
+                        await _stokController.ambilSemuaStok();
                     final itemTerbaru = stokTerbaruList.firstWhere(
                       (s) => s.kode == item.kode,
                       orElse: () => item,
                     );
 
-                    final err = await _stokController.ubahStok(itemTerbaru, isTambah ? qty : -qty);
+                    final err = await _stokController.ubahStok(
+                        itemTerbaru, isTambah ? qty : -qty);
                     if (err != null) {
                       setStateDialog(() => errorText = err);
                       return;
@@ -432,9 +507,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isTambah ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                    backgroundColor: isTambah
+                        ? const Color(0xFF059669)
+                        : const Color(0xFFDC2626),
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   child: Text(isTambah ? 'Tambah Stok' : 'Kurangi Stok'),
                 ),
@@ -447,12 +525,14 @@ class _AdminStokViewState extends State<AdminStokView> {
   }
 
   Future<void> _konfirmasiHapusProduk(StokModel item) async {
+    if (!_bolehKelolaStok) return;
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Hapus Produk?', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        title: const Text('Hapus Produk?',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         content: Text(
           'Produk "${item.nama}" (${item.kode}) akan dihapus permanen dari inventaris.',
           style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
@@ -460,7 +540,8 @@ class _AdminStokViewState extends State<AdminStokView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF475569))),
+            child:
+                const Text('Batal', style: TextStyle(color: Color(0xFF475569))),
           ),
           ElevatedButton(
             onPressed: () async {
@@ -468,12 +549,15 @@ class _AdminStokViewState extends State<AdminStokView> {
               await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
               await _stokController.hapusStokBarang(item);
               await _muatData();
-              _tampilkanNotif('Produk "${item.nama}" telah dihapus dari inventaris.', isError: true);
+              _tampilkanNotif(
+                  'Produk "${item.nama}" telah dihapus dari inventaris.',
+                  isError: true);
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Ya, Hapus'),
           ),
@@ -483,6 +567,7 @@ class _AdminStokViewState extends State<AdminStokView> {
   }
 
   Future<void> _bukaModalFormProduk({StokModel? itemEdit}) async {
+    if (!_bolehKelolaStok) return;
     final isEdit = itemEdit != null;
     final namaCtrl = TextEditingController(text: itemEdit?.nama ?? '');
     final modalCtrl = TextEditingController(
@@ -534,7 +619,8 @@ class _AdminStokViewState extends State<AdminStokView> {
 
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
               titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -544,7 +630,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isEdit ? 'Edit Produk / Barang' : 'Tambah Produk / Barang Baru',
+                          isEdit
+                              ? 'Edit Produk / Barang'
+                              : 'Tambah Produk / Barang Baru',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -566,8 +654,10 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ),
                   ),
                   IconButton(
-                    onPressed: sedangMenyimpan ? null : () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                    onPressed:
+                        sedangMenyimpan ? null : () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close,
+                        size: 20, color: Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -584,13 +674,19 @@ class _AdminStokViewState extends State<AdminStokView> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEE2E2),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                            border:
+                                Border.all(color: const Color(0xFFFCA5A5)),
                           ),
-                          child: Text(errorModal!, style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                          child: Text(errorModal!,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFFDC2626))),
                         ),
                         const SizedBox(height: 12),
                       ],
-                      const Text('Foto Produk (Ditampilkan di Layar Kasir)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text(
+                          'Foto Produk (Ditampilkan di Layar Kasir)',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -607,10 +703,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border:
+                                    Border.all(color: const Color(0xFFE2E8F0)),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: _buildPreviewFotoModal(pathGambarTerpilih),
+                              child:
+                                  _buildPreviewFotoModal(pathGambarTerpilih),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -622,7 +720,10 @@ class _AdminStokViewState extends State<AdminStokView> {
                                         ? 'Belum ada foto produk dipilih'
                                         : (isUrlGambar
                                             ? 'Foto tersimpan di Google Drive'
-                                            : File(pathGambarTerpilih!).uri.pathSegments.last),
+                                            : File(pathGambarTerpilih!)
+                                                .uri
+                                                .pathSegments
+                                                .last),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -634,7 +735,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   const SizedBox(height: 4),
                                   const Text(
                                     'Otomatis diunggah ke Google Drive (JPG/PNG)',
-                                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B)),
                                   ),
                                   const SizedBox(height: 8),
                                   Wrap(
@@ -647,25 +750,43 @@ class _AdminStokViewState extends State<AdminStokView> {
                                           onPressed: sedangMenyimpan
                                               ? null
                                               : () async {
-                                                  final result = await FilePicker.platform.pickFiles(
+                                                  final result =
+                                                      await FilePicker.platform
+                                                          .pickFiles(
                                                     type: FileType.image,
                                                   );
-                                                  if (result != null && result.files.single.path != null) {
+                                                  if (result != null &&
+                                                      result.files.single
+                                                              .path !=
+                                                          null) {
                                                     setStateDialog(() {
-                                                      pathGambarTerpilih = result.files.single.path;
+                                                      pathGambarTerpilih =
+                                                          result.files.single
+                                                              .path;
                                                     });
                                                   }
                                                 },
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor: const Color(0xFF4F46E5),
-                                            side: const BorderSide(color: Color(0xFF4F46E5)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                            foregroundColor:
+                                                const Color(0xFF4F46E5),
+                                            side: const BorderSide(
+                                                color: Color(0xFF4F46E5)),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10),
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(8)),
                                           ),
-                                          icon: const Icon(Icons.folder_open_rounded, size: 15),
+                                          icon: const Icon(
+                                              Icons.folder_open_rounded,
+                                              size: 15),
                                           label: Text(
-                                            !adaGambar ? 'Pilih Foto' : 'Ganti Foto',
-                                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                            !adaGambar
+                                                ? 'Pilih Foto'
+                                                : 'Ganti Foto',
+                                            style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600),
                                           ),
                                         ),
                                       ),
@@ -675,12 +796,18 @@ class _AdminStokViewState extends State<AdminStokView> {
                                           child: TextButton(
                                             onPressed: sedangMenyimpan
                                                 ? null
-                                                : () => setStateDialog(() => pathGambarTerpilih = null),
+                                                : () => setStateDialog(() =>
+                                                    pathGambarTerpilih = null),
                                             style: TextButton.styleFrom(
-                                              foregroundColor: const Color(0xFFDC2626),
-                                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                                              foregroundColor:
+                                                  const Color(0xFFDC2626),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8),
                                             ),
-                                            child: const Text('Hapus', style: TextStyle(fontSize: 11.5)),
+                                            child: const Text('Hapus',
+                                                style:
+                                                    TextStyle(fontSize: 11.5)),
                                           ),
                                         ),
                                     ],
@@ -692,16 +819,22 @@ class _AdminStokViewState extends State<AdminStokView> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      const Text('Nama Produk / Barang', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text('Nama Produk / Barang',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
                       TextField(
                         controller: namaCtrl,
                         enabled: !sedangMenyimpan,
                         decoration: InputDecoration(
-                          hintText: 'Contoh: Kopi Susu Botol 250ml / Oli Matic',
-                          hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          hintText:
+                              'Contoh: Kopi Susu Botol 250ml / Oli Matic',
+                          hintStyle: const TextStyle(
+                              fontSize: 12.5, color: Color(0xFF94A3B8)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 12),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -712,18 +845,31 @@ class _AdminStokViewState extends State<AdminStokView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Kategori Produk', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                const Text('Kategori Produk',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
                                   initialValue: kategoriModal,
                                   isExpanded: true,
                                   items: listNamaKat
-                                      .map((k) => DropdownMenuItem(value: k, child: Text(k, style: const TextStyle(fontSize: 13))))
+                                      .map((k) => DropdownMenuItem(
+                                          value: k,
+                                          child: Text(k,
+                                              style: const TextStyle(
+                                                  fontSize: 13))))
                                       .toList(),
-                                  onChanged: sedangMenyimpan ? null : (v) => setStateDialog(() => kategoriModal = v!),
+                                  onChanged: sedangMenyimpan
+                                      ? null
+                                      : (v) => setStateDialog(
+                                          () => kategoriModal = v!),
                                   decoration: InputDecoration(
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
                                   ),
                                 ),
                               ],
@@ -735,18 +881,31 @@ class _AdminStokViewState extends State<AdminStokView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Satuan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                const Text('Satuan',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 6),
                                 DropdownButtonFormField<String>(
                                   initialValue: satuanModal,
                                   isExpanded: true,
                                   items: listSatuanModal
-                                      .map((s) => DropdownMenuItem(value: s, child: Text(s, style: const TextStyle(fontSize: 13))))
+                                      .map((s) => DropdownMenuItem(
+                                          value: s,
+                                          child: Text(s,
+                                              style: const TextStyle(
+                                                  fontSize: 13))))
                                       .toList(),
-                                  onChanged: sedangMenyimpan ? null : (v) => setStateDialog(() => satuanModal = v!),
+                                  onChanged: sedangMenyimpan
+                                      ? null
+                                      : (v) => setStateDialog(
+                                          () => satuanModal = v!),
                                   decoration: InputDecoration(
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
                                   ),
                                 ),
                               ],
@@ -757,31 +916,43 @@ class _AdminStokViewState extends State<AdminStokView> {
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Harga Modal / HPP (Rp)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                const SizedBox(height: 6),
-                                TextField(
-                                  controller: modalCtrl,
-                                  enabled: !sedangMenyimpan,
-                                  keyboardType: TextInputType.number,
-                                  decoration: InputDecoration(
-                                    hintText: '12000',
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                          if (_bolehLihatModal) ...[
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Harga Modal / HPP (Rp)',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: modalCtrl,
+                                    enabled: !sedangMenyimpan,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      hintText: '12000',
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 12),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
+                            const SizedBox(width: 12),
+                          ],
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Harga Jual (Rp)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                const Text('Harga Jual (Rp)',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 6),
                                 TextField(
                                   controller: jualCtrl,
@@ -789,8 +960,11 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(
                                     hintText: '18000',
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 12),
                                   ),
                                 ),
                               ],
@@ -806,8 +980,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isEdit ? 'Sisa Stok ($satuanModal)' : 'Stok Awal ($satuanModal)',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                  isEdit
+                                      ? 'Sisa Stok ($satuanModal)'
+                                      : 'Stok Awal ($satuanModal)',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600),
                                 ),
                                 const SizedBox(height: 6),
                                 TextField(
@@ -815,8 +993,11 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   enabled: !sedangMenyimpan,
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 12),
                                   ),
                                 ),
                               ],
@@ -827,15 +1008,21 @@ class _AdminStokViewState extends State<AdminStokView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Batas Min ($satuanModal)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                Text('Batas Min ($satuanModal)',
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
                                 const SizedBox(height: 6),
                                 TextField(
                                   controller: minStokCtrl,
                                   enabled: !sedangMenyimpan,
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                    border: OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 12),
                                   ),
                                 ),
                               ],
@@ -849,8 +1036,10 @@ class _AdminStokViewState extends State<AdminStokView> {
               ),
               actions: [
                 TextButton(
-                  onPressed: sedangMenyimpan ? null : () => Navigator.pop(ctx),
-                  child: const Text('Batal', style: TextStyle(color: Color(0xFF475569))),
+                  onPressed:
+                      sedangMenyimpan ? null : () => Navigator.pop(ctx),
+                  child: const Text('Batal',
+                      style: TextStyle(color: Color(0xFF475569))),
                 ),
                 ElevatedButton(
                   onPressed: sedangMenyimpan
@@ -861,7 +1050,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                             errorModal = null;
                           });
 
-                          await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
+                          await SheetsSyncService.instance
+                              .tarikDataDariSheets(paksa: true);
+
+                          final modalFinal = _bolehLihatModal
+                              ? (int.tryParse(modalCtrl.text) ?? 0)
+                              : (itemEdit?.modal ?? 0);
 
                           String? err;
                           if (isEdit) {
@@ -870,7 +1064,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                               nama: namaCtrl.text,
                               kategori: kategoriModal,
                               satuan: satuanModal,
-                              modal: int.tryParse(modalCtrl.text) ?? 0,
+                              modal: modalFinal,
                               jual: int.tryParse(jualCtrl.text) ?? 0,
                               stok: int.tryParse(stokCtrl.text) ?? 0,
                               minStok: int.tryParse(minStokCtrl.text) ?? 0,
@@ -881,7 +1075,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                               nama: namaCtrl.text,
                               kategori: kategoriModal,
                               satuan: satuanModal,
-                              modal: int.tryParse(modalCtrl.text) ?? 0,
+                              modal: modalFinal,
                               jual: int.tryParse(jualCtrl.text) ?? 0,
                               stok: int.tryParse(stokCtrl.text) ?? 0,
                               minStok: int.tryParse(minStokCtrl.text) ?? 0,
@@ -908,12 +1102,15 @@ class _AdminStokViewState extends State<AdminStokView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF4F46E5),
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   child: Text(
                     sedangMenyimpan
                         ? 'Menyimpan...'
-                        : (isEdit ? 'Simpan Perubahan' : 'Simpan ke Inventaris'),
+                        : (isEdit
+                            ? 'Simpan Perubahan'
+                            : 'Simpan ke Inventaris'),
                   ),
                 ),
               ],
@@ -924,8 +1121,9 @@ class _AdminStokViewState extends State<AdminStokView> {
     );
   }
 
-  /// Kartu produk khusus tampilan HP / layar sempit (< 820 px)
   Widget _buildMobileProductCard(StokModel item) {
+    final showModalCols = _bolehLihatModal && _tampilkanHargaModal;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -969,7 +1167,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(4),
@@ -985,7 +1184,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(5),
@@ -1007,9 +1207,12 @@ class _AdminStokViewState extends State<AdminStokView> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: item.isKritis ? const Color(0xFFFEE2E2) : const Color(0xFFD1FAE5),
+                  color: item.isKritis
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFFD1FAE5),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -1017,7 +1220,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
-                    color: item.isKritis ? const Color(0xFFDC2626) : const Color(0xFF059669),
+                    color: item.isKritis
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF059669),
                   ),
                 ),
               ),
@@ -1039,25 +1244,35 @@ class _AdminStokViewState extends State<AdminStokView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Harga Jual', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                      const Text('Harga Jual',
+                          style: TextStyle(
+                              fontSize: 10.5, color: Color(0xFF64748B))),
                       const SizedBox(height: 2),
                       Text(
                         _formatRupiah(item.jual),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A)),
                       ),
                     ],
                   ),
                 ),
-                if (_tampilkanHargaModal) ...[
+                if (showModalCols) ...[
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Modal (HPP)', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                        const Text('Modal (HPP)',
+                            style: TextStyle(
+                                fontSize: 10.5, color: Color(0xFF64748B))),
                         const SizedBox(height: 2),
                         Text(
                           _formatRupiah(item.modal),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                          style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFF334155)),
                         ),
                       ],
                     ),
@@ -1066,11 +1281,16 @@ class _AdminStokViewState extends State<AdminStokView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text('Margin', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                        const Text('Margin',
+                            style: TextStyle(
+                                fontSize: 10.5, color: Color(0xFF64748B))),
                         const SizedBox(height: 2),
                         Text(
                           '+${_formatRupiah(item.margin)}',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF059669)),
+                          style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF059669)),
                         ),
                       ],
                     ),
@@ -1080,79 +1300,92 @@ class _AdminStokViewState extends State<AdminStokView> {
             ),
           ),
 
-          const SizedBox(height: 10),
-
-          // Baris Tombol Aksi Mobile (+ Stok, - Stok, Edit, Hapus)
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _bukaDialogUbahStok(item, isTambah: true),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF059669),
-                      side: const BorderSide(color: Color(0xFFA7F3D0)),
-                      backgroundColor: const Color(0xFFECFDF5).withValues(alpha: 0.5),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          if (_bolehKelolaStok) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _bukaDialogUbahStok(item, isTambah: true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF059669),
+                        side: const BorderSide(color: Color(0xFFA7F3D0)),
+                        backgroundColor:
+                            const Color(0xFFECFDF5).withValues(alpha: 0.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Stok',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Stok', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _bukaDialogUbahStok(item, isTambah: false),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFDC2626),
-                      side: const BorderSide(color: Color(0xFFFECACA)),
-                      backgroundColor: const Color(0xFFFEF2F2).withValues(alpha: 0.5),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          _bukaDialogUbahStok(item, isTambah: false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        backgroundColor:
+                            const Color(0xFFFEF2F2).withValues(alpha: 0.5),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: const Icon(Icons.remove_rounded, size: 16),
+                      label: const Text('Stok',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
-                    icon: const Icon(Icons.remove_rounded, size: 16),
-                    label: const Text('Stok', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 38,
-                height: 36,
-                child: OutlinedButton(
-                  onPressed: () => _bukaModalFormProduk(itemEdit: item),
-                  style: OutlinedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    foregroundColor: const Color(0xFF4F46E5),
-                    side: const BorderSide(color: Color(0xFFC7D2FE)),
-                    backgroundColor: const Color(0xFFEEF2FF).withValues(alpha: 0.6),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 38,
+                  height: 36,
+                  child: OutlinedButton(
+                    onPressed: () => _bukaModalFormProduk(itemEdit: item),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: const Color(0xFF4F46E5),
+                      side: const BorderSide(color: Color(0xFFC7D2FE)),
+                      backgroundColor:
+                          const Color(0xFFEEF2FF).withValues(alpha: 0.6),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Icon(Icons.edit_outlined, size: 17),
                   ),
-                  child: const Icon(Icons.edit_outlined, size: 17),
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 38,
-                height: 36,
-                child: OutlinedButton(
-                  onPressed: () => _konfirmasiHapusProduk(item),
-                  style: OutlinedButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    foregroundColor: const Color(0xFF64748B),
-                    side: const BorderSide(color: Color(0xFFE2E8F0)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 38,
+                  height: 36,
+                  child: OutlinedButton(
+                    onPressed: () => _konfirmasiHapusProduk(item),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: const Color(0xFF64748B),
+                      side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
+                    ),
+                    child: const Icon(Icons.delete_outline_rounded, size: 18),
                   ),
-                  child: const Icon(Icons.delete_outline_rounded, size: 18),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -1162,6 +1395,7 @@ class _AdminStokViewState extends State<AdminStokView> {
   Widget build(BuildContext context) {
     final listTampil = _stokTersaring;
     final listNamaKat = _daftarKategoriDb.map((e) => e.nama).toList();
+    final showModalCols = _bolehLihatModal && _tampilkanHargaModal;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1174,8 +1408,10 @@ class _AdminStokViewState extends State<AdminStokView> {
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
               hintText: 'Cari nama produk, merk, atau kode...',
-              hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-              prefixIcon: const Icon(Icons.search, size: 19, color: Color(0xFF94A3B8)),
+              hintStyle:
+                  const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+              prefixIcon:
+                  const Icon(Icons.search, size: 19, color: Color(0xFF94A3B8)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -1201,7 +1437,8 @@ class _AdminStokViewState extends State<AdminStokView> {
             child: DropdownButton<String>(
               value: _kategoriTerpilih,
               isExpanded: isCompact,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF334155)),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                  color: Color(0xFF334155)),
               items: ['Semua', ...listNamaKat]
                   .map((k) => DropdownMenuItem(
                         value: k,
@@ -1229,31 +1466,40 @@ class _AdminStokViewState extends State<AdminStokView> {
               foregroundColor: const Color(0xFF3C4E4C),
               side: const BorderSide(color: Color(0xFFCBD5E1)),
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(Icons.category_outlined, size: 17),
-            label: const Text('Kategori', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            label: const Text('Kategori',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
         );
 
         final btnToggleModal = SizedBox(
           height: 42,
           child: OutlinedButton.icon(
-            onPressed: () => setState(() => _tampilkanHargaModal = !_tampilkanHargaModal),
+            onPressed: () =>
+                setState(() => _tampilkanHargaModal = !_tampilkanHargaModal),
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFF1E293B),
               side: const BorderSide(color: Color(0xFFCBD5E1)),
               padding: const EdgeInsets.symmetric(horizontal: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             icon: Icon(
-              _tampilkanHargaModal ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+              _tampilkanHargaModal
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
               size: 18,
-              color: _tampilkanHargaModal ? const Color(0xFF4F46E5) : const Color(0xFFDC2626),
+              color: _tampilkanHargaModal
+                  ? const Color(0xFF4F46E5)
+                  : const Color(0xFFDC2626),
             ),
             label: Text(
               _tampilkanHargaModal ? 'Sembunyikan modal' : 'Tampilkan modal',
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+              style:
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
             ),
           ),
         );
@@ -1267,7 +1513,8 @@ class _AdminStokViewState extends State<AdminStokView> {
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(Icons.add_circle_outline, size: 18),
             label: const Text(
@@ -1284,20 +1531,29 @@ class _AdminStokViewState extends State<AdminStokView> {
               : Container(
                   key: ValueKey(_notifPesan),
                   margin: const EdgeInsets.only(bottom: 14),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: _notifIsError ? const Color(0xFFFEF2F2) : const Color(0xFFECFDF5),
+                    color: _notifIsError
+                        ? const Color(0xFFFEF2F2)
+                        : const Color(0xFFECFDF5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _notifIsError ? const Color(0xFFFCA5A5) : const Color(0xFF6EE7B7),
+                      color: _notifIsError
+                          ? const Color(0xFFFCA5A5)
+                          : const Color(0xFF6EE7B7),
                     ),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        _notifIsError ? Icons.info_outline_rounded : Icons.check_circle_outline_rounded,
+                        _notifIsError
+                            ? Icons.info_outline_rounded
+                            : Icons.check_circle_outline_rounded,
                         size: 20,
-                        color: _notifIsError ? const Color(0xFFDC2626) : const Color(0xFF059669),
+                        color: _notifIsError
+                            ? const Color(0xFFDC2626)
+                            : const Color(0xFF059669),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1306,7 +1562,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
-                            color: _notifIsError ? const Color(0xFF991B1B) : const Color(0xFF065F46),
+                            color: _notifIsError
+                                ? const Color(0xFF991B1B)
+                                : const Color(0xFF065F46),
                           ),
                         ),
                       ),
@@ -1318,7 +1576,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                           child: Icon(
                             Icons.close_rounded,
                             size: 18,
-                            color: _notifIsError ? const Color(0xFFDC2626) : const Color(0xFF059669),
+                            color: _notifIsError
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFF059669),
                           ),
                         ),
                       ),
@@ -1327,9 +1587,6 @@ class _AdminStokViewState extends State<AdminStokView> {
                 ),
         );
 
-        // ============================================================
-        // MODE HP / LAYAR SEMPIT (< 820 px): Daftar Kartu Produk
-        // ============================================================
         if (isCompact) {
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -1347,11 +1604,15 @@ class _AdminStokViewState extends State<AdminStokView> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today_outlined, size: 15, color: Color(0xFF334155)),
+                    const Icon(Icons.calendar_today_outlined,
+                        size: 15, color: Color(0xFF334155)),
                     const SizedBox(width: 6),
                     Text(
                       _tanggalHariIni,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Color(0xFF334155)),
+                      style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF334155)),
                     ),
                   ],
                 ),
@@ -1379,14 +1640,20 @@ class _AdminStokViewState extends State<AdminStokView> {
                       Row(
                         children: [
                           Expanded(child: dropdownKategori),
-                          const SizedBox(width: 8),
-                          btnKategori,
+                          if (_bolehKelolaStok) ...[
+                            const SizedBox(width: 8),
+                            btnKategori,
+                          ],
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      btnToggleModal,
-                      const SizedBox(height: 10),
-                      btnTambahProduk,
+                      if (_bolehLihatModal) ...[
+                        const SizedBox(height: 10),
+                        btnToggleModal,
+                      ],
+                      if (_bolehKelolaStok) ...[
+                        const SizedBox(height: 10),
+                        btnTambahProduk,
+                      ],
                     ],
                   ),
                 ),
@@ -1416,18 +1683,25 @@ class _AdminStokViewState extends State<AdminStokView> {
                             color: const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Icon(Icons.inventory_2_outlined, size: 26, color: Color(0xFF64748B)),
+                          child: const Icon(Icons.inventory_2_outlined,
+                              size: 26, color: Color(0xFF64748B)),
                         ),
                         const SizedBox(height: 12),
                         const Text(
                           'Belum Ada Data Produk',
-                          style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                          style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0A0A0A)),
                         ),
                         const SizedBox(height: 4),
-                        const Text(
-                          'Ketuk tombol "Tambah produk" di atas untuk menginput inventaris.',
+                        Text(
+                          _bolehKelolaStok
+                              ? 'Ketuk tombol "Tambah produk" di atas untuk menginput inventaris.'
+                              : 'Belum ada data produk yang terdaftar di inventaris.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
@@ -1438,17 +1712,16 @@ class _AdminStokViewState extends State<AdminStokView> {
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: listTampil.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) => _buildMobileProductCard(listTampil[index]),
+                    itemBuilder: (context, index) =>
+                        _buildMobileProductCard(listTampil[index]),
                   ),
               ],
             ),
           );
         }
 
-        // ============================================================
-        // MODE TABLET & DESKTOP (>= 820 px): Tabel 7 Kolom
-        // ============================================================
-        final targetHeight = constraints.maxHeight > 640 ? constraints.maxHeight : 640.0;
+        final targetHeight =
+            constraints.maxHeight > 640 ? constraints.maxHeight : 640.0;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
@@ -1457,7 +1730,6 @@ class _AdminStokViewState extends State<AdminStokView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. HEADER ATAS
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -1477,7 +1749,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.calendar_today_outlined, size: 17, color: Color(0xFF334155)),
+                        const Icon(Icons.calendar_today_outlined,
+                            size: 17, color: Color(0xFF334155)),
                         const SizedBox(width: 8),
                         Text(
                           _tanggalHariIni,
@@ -1494,9 +1767,9 @@ class _AdminStokViewState extends State<AdminStokView> {
 
                 const SizedBox(height: 18),
 
-                // 2. BARIS FILTER & TOMBOL AKSI
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -1513,22 +1786,25 @@ class _AdminStokViewState extends State<AdminStokView> {
                       Expanded(child: searchField),
                       const SizedBox(width: 12),
                       dropdownKategori,
-                      const SizedBox(width: 10),
-                      btnKategori,
-                      const SizedBox(width: 10),
-                      btnToggleModal,
-                      const SizedBox(width: 10),
-                      btnTambahProduk,
+                      if (_bolehKelolaStok) ...[
+                        const SizedBox(width: 10),
+                        btnKategori,
+                      ],
+                      if (_bolehLihatModal) ...[
+                        const SizedBox(width: 10),
+                        btnToggleModal,
+                      ],
+                      if (_bolehKelolaStok) ...[
+                        const SizedBox(width: 10),
+                        btnTambahProduk,
+                      ],
                     ],
                   ),
                 ),
 
                 const SizedBox(height: 16),
-
-                // 3. NOTIFIKASI INLINE DI ATAS TABEL
                 notifBanner,
 
-                // 4. KARTU TABEL INVENTARIS UTAMA
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
@@ -1548,7 +1824,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                       children: [
                         Container(
                           color: const Color(0xFFF8FAFC),
-                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 14, horizontal: 18),
                           child: Row(
                             children: [
                               const Expanded(
@@ -1577,7 +1854,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   ),
                                 ),
                               ),
-                              if (_tampilkanHargaModal)
+                              if (showModalCols)
                                 const Expanded(
                                   flex: 2,
                                   child: Center(
@@ -1608,7 +1885,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   ),
                                 ),
                               ),
-                              if (_tampilkanHargaModal)
+                              if (showModalCols)
                                 const Expanded(
                                   flex: 2,
                                   child: Center(
@@ -1639,20 +1916,21 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   ),
                                 ),
                               ),
-                              const Expanded(
-                                flex: 3,
-                                child: Center(
-                                  child: Text(
-                                    'AKSI',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.3,
-                                      color: Color(0xFF475569),
+                              if (_bolehKelolaStok)
+                                const Expanded(
+                                  flex: 3,
+                                  child: Center(
+                                    child: Text(
+                                      'AKSI',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.3,
+                                        color: Color(0xFF475569),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -1671,71 +1949,117 @@ class _AdminStokViewState extends State<AdminStokView> {
                                             height: 56,
                                             decoration: BoxDecoration(
                                               color: const Color(0xFFF1F5F9),
-                                              borderRadius: BorderRadius.circular(14),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
                                             ),
-                                            child: const Icon(Icons.inventory_2_outlined, size: 28, color: Color(0xFF64748B)),
+                                            child: const Icon(
+                                                Icons.inventory_2_outlined,
+                                                size: 28,
+                                                color: Color(0xFF64748B)),
                                           ),
                                           const SizedBox(height: 14),
                                           const Text(
                                             'Belum Ada Data Produk',
-                                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                                            style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF0A0A0A)),
                                           ),
                                           const SizedBox(height: 4),
-                                          const Text(
-                                            'Klik tombol "Tambah produk" di kanan atas untuk mulai menginput inventaris.',
-                                            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                                          Text(
+                                            _bolehKelolaStok
+                                                ? 'Klik tombol "Tambah produk" di kanan atas untuk mulai menginput inventaris.'
+                                                : 'Belum ada data produk yang terdaftar di inventaris.',
+                                            style: const TextStyle(
+                                                fontSize: 12.5,
+                                                color: Color(0xFF64748B)),
                                           ),
                                         ],
                                       ),
                                     )
                                   : ListView.separated(
                                       itemCount: listTampil.length,
-                                      separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                                      separatorBuilder: (_, _) => const Divider(
+                                          height: 1, color: Color(0xFFF1F5F9)),
                                       itemBuilder: (context, index) {
                                         final item = listTampil[index];
                                         return Material(
                                           color: Colors.white,
                                           child: InkWell(
-                                            onTap: () => _bukaModalFormProduk(itemEdit: item),
-                                            hoverColor: const Color(0xFFF8FAFC),
+                                            onTap: _bolehKelolaStok
+                                                ? () => _bukaModalFormProduk(
+                                                    itemEdit: item)
+                                                : null,
+                                            hoverColor:
+                                                const Color(0xFFF8FAFC),
                                             child: Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      vertical: 12,
+                                                      horizontal: 18),
                                               child: Row(
                                                 children: [
                                                   Expanded(
                                                     flex: 4,
                                                     child: Row(
                                                       children: [
-                                                        _buildThumbnailProduk(item.gambar),
-                                                        const SizedBox(width: 10),
+                                                        _buildThumbnailProduk(
+                                                            item.gambar),
+                                                        const SizedBox(
+                                                            width: 10),
                                                         Expanded(
                                                           child: Column(
-                                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                                            crossAxisAlignment:
+                                                                CrossAxisAlignment
+                                                                    .start,
                                                             children: [
                                                               Text(
                                                                 item.nama,
                                                                 maxLines: 1,
-                                                                overflow: TextOverflow.ellipsis,
-                                                                style: const TextStyle(
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
                                                                   fontSize: 13,
-                                                                  fontWeight: FontWeight.bold,
-                                                                  color: Color(0xFF0F172A),
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                  color: Color(
+                                                                      0xFF0F172A),
                                                                 ),
                                                               ),
-                                                              const SizedBox(height: 4),
+                                                              const SizedBox(
+                                                                  height: 4),
                                                               Container(
-                                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                                decoration: BoxDecoration(
-                                                                  color: const Color(0xFFF1F5F9),
-                                                                  borderRadius: BorderRadius.circular(4),
+                                                                padding: const EdgeInsets
+                                                                    .symmetric(
+                                                                    horizontal:
+                                                                        6,
+                                                                    vertical:
+                                                                        2),
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: const Color(
+                                                                      0xFFF1F5F9),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              4),
                                                                 ),
                                                                 child: Text(
                                                                   item.kode,
-                                                                  style: const TextStyle(
-                                                                    fontSize: 10.5,
-                                                                    fontFamily: 'monospace',
-                                                                    fontWeight: FontWeight.w600,
-                                                                    color: Color(0xFF64748B),
+                                                                  style:
+                                                                      const TextStyle(
+                                                                    fontSize:
+                                                                        10.5,
+                                                                    fontFamily:
+                                                                        'monospace',
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color: Color(
+                                                                        0xFF64748B),
                                                                   ),
                                                                 ),
                                                               ),
@@ -1749,40 +2073,63 @@ class _AdminStokViewState extends State<AdminStokView> {
                                                     flex: 3,
                                                     child: Center(
                                                       child: Container(
-                                                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                        decoration: BoxDecoration(
-                                                          color: const Color(0xFFF8FAFC),
-                                                          borderRadius: BorderRadius.circular(6),
-                                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                                        margin: const EdgeInsets
+                                                            .symmetric(
+                                                            horizontal: 4),
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                                horizontal: 8,
+                                                                vertical: 4),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: const Color(
+                                                              0xFFF8FAFC),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(6),
+                                                          border: Border.all(
+                                                              color: const Color(
+                                                                  0xFFE2E8F0)),
                                                         ),
                                                         child: Text(
-                                                          item.kategori.toUpperCase(),
+                                                          item.kategori
+                                                              .toUpperCase(),
                                                           maxLines: 2,
-                                                          overflow: TextOverflow.ellipsis,
-                                                          textAlign: TextAlign.center,
-                                                          style: const TextStyle(
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                          style:
+                                                              const TextStyle(
                                                             fontSize: 10.5,
-                                                            fontWeight: FontWeight.w600,
+                                                            fontWeight:
+                                                                FontWeight.w600,
                                                             letterSpacing: 0.2,
-                                                            color: Color(0xFF475569),
+                                                            color: Color(
+                                                                0xFF475569),
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
-                                                  if (_tampilkanHargaModal)
+                                                  if (showModalCols)
                                                     Expanded(
                                                       flex: 2,
                                                       child: Center(
                                                         child: Text(
-                                                          _formatRupiah(item.modal),
+                                                          _formatRupiah(
+                                                              item.modal),
                                                           maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                          style: const TextStyle(
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              const TextStyle(
                                                             fontSize: 12.5,
-                                                            fontWeight: FontWeight.w600,
-                                                            color: Color(0xFF334155),
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: Color(
+                                                                0xFF334155),
                                                           ),
                                                         ),
                                                       ),
@@ -1791,29 +2138,37 @@ class _AdminStokViewState extends State<AdminStokView> {
                                                     flex: 2,
                                                     child: Center(
                                                       child: Text(
-                                                        _formatRupiah(item.jual),
+                                                        _formatRupiah(
+                                                            item.jual),
                                                         maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
                                                         style: const TextStyle(
                                                           fontSize: 13,
-                                                          fontWeight: FontWeight.bold,
-                                                          color: Color(0xFF0F172A),
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color:
+                                                              Color(0xFF0F172A),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
-                                                  if (_tampilkanHargaModal)
+                                                  if (showModalCols)
                                                     Expanded(
                                                       flex: 2,
                                                       child: Center(
                                                         child: Text(
                                                           '+${_formatRupiah(item.margin)}',
                                                           maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                          style: const TextStyle(
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                          style:
+                                                              const TextStyle(
                                                             fontSize: 12.5,
-                                                            fontWeight: FontWeight.bold,
-                                                            color: Color(0xFF059669),
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            color: Color(
+                                                                0xFF059669),
                                                           ),
                                                         ),
                                                       ),
@@ -1822,103 +2177,191 @@ class _AdminStokViewState extends State<AdminStokView> {
                                                     flex: 2,
                                                     child: Center(
                                                       child: Container(
-                                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                                        decoration: BoxDecoration(
+                                                        padding: const EdgeInsets
+                                                            .symmetric(
+                                                            horizontal: 10,
+                                                            vertical: 4),
+                                                        decoration:
+                                                            BoxDecoration(
                                                           color: item.isKritis
-                                                              ? const Color(0xFFFEE2E2)
-                                                              : const Color(0xFFD1FAE5),
-                                                          borderRadius: BorderRadius.circular(20),
+                                                              ? const Color(
+                                                                  0xFFFEE2E2)
+                                                              : const Color(
+                                                                  0xFFD1FAE5),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(20),
                                                         ),
                                                         child: Text(
                                                           '${item.stok} ${item.satuan}',
                                                           maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
                                                           style: TextStyle(
                                                             fontSize: 11.5,
-                                                            fontWeight: FontWeight.bold,
+                                                            fontWeight:
+                                                                FontWeight.bold,
                                                             color: item.isKritis
-                                                                ? const Color(0xFFDC2626)
-                                                                : const Color(0xFF059669),
+                                                                ? const Color(
+                                                                    0xFFDC2626)
+                                                                : const Color(
+                                                                    0xFF059669),
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
-                                                  Expanded(
-                                                    flex: 3,
-                                                    child: Row(
-                                                      mainAxisAlignment: MainAxisAlignment.center,
-                                                      children: [
-                                                        Flexible(
-                                                          child: Container(
-                                                            decoration: BoxDecoration(
-                                                              color: Colors.white,
-                                                              borderRadius: BorderRadius.circular(8),
-                                                              border: Border.all(color: const Color(0xFFCBD5E1)),
-                                                            ),
-                                                            clipBehavior: Clip.antiAlias,
-                                                            child: Row(
-                                                              mainAxisSize: MainAxisSize.min,
-                                                              children: [
-                                                                InkWell(
-                                                                  onTap: () => _bukaDialogUbahStok(item, isTambah: true),
-                                                                  child: const Padding(
-                                                                    padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                                                    child: Text(
-                                                                      '+\nStok',
-                                                                      textAlign: TextAlign.center,
-                                                                      style: TextStyle(
-                                                                        fontSize: 10,
-                                                                        height: 1.15,
-                                                                        fontWeight: FontWeight.bold,
-                                                                        color: Color(0xFF059669),
+                                                  if (_bolehKelolaStok)
+                                                    Expanded(
+                                                      flex: 3,
+                                                      child: Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Flexible(
+                                                            child: Container(
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                color: Colors
+                                                                    .white,
+                                                                borderRadius:
+                                                                    BorderRadius
+                                                                        .circular(
+                                                                            8),
+                                                                border: Border.all(
+                                                                    color: const Color(
+                                                                        0xFFCBD5E1)),
+                                                              ),
+                                                              clipBehavior:
+                                                                  Clip.antiAlias,
+                                                              child: Row(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  InkWell(
+                                                                    onTap: () =>
+                                                                        _bukaDialogUbahStok(
+                                                                            item,
+                                                                            isTambah:
+                                                                                true),
+                                                                    child:
+                                                                        const Padding(
+                                                                      padding: EdgeInsets.symmetric(
+                                                                          horizontal:
+                                                                              7,
+                                                                          vertical:
+                                                                              5),
+                                                                      child:
+                                                                          Text(
+                                                                        '+\nStok',
+                                                                        textAlign:
+                                                                            TextAlign.center,
+                                                                        style:
+                                                                            TextStyle(
+                                                                          fontSize:
+                                                                              10,
+                                                                          height:
+                                                                              1.15,
+                                                                          fontWeight:
+                                                                              FontWeight.bold,
+                                                                          color:
+                                                                              Color(0xFF059669),
+                                                                        ),
                                                                       ),
                                                                     ),
                                                                   ),
-                                                                ),
-                                                                Container(
-                                                                  width: 1,
-                                                                  height: 26,
-                                                                  color: const Color(0xFFE2E8F0),
-                                                                ),
-                                                                InkWell(
-                                                                  onTap: () => _bukaDialogUbahStok(item, isTambah: false),
-                                                                  child: const Padding(
-                                                                    padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                                                                    child: Text(
-                                                                      '-\nStok',
-                                                                      textAlign: TextAlign.center,
-                                                                      style: TextStyle(
-                                                                        fontSize: 10,
-                                                                        height: 1.15,
-                                                                        fontWeight: FontWeight.bold,
-                                                                        color: Color(0xFFDC2626),
+                                                                  Container(
+                                                                    width: 1,
+                                                                    height: 26,
+                                                                    color: const Color(
+                                                                        0xFFE2E8F0),
+                                                                  ),
+                                                                  InkWell(
+                                                                    onTap: () =>
+                                                                        _bukaDialogUbahStok(
+                                                                            item,
+                                                                            isTambah:
+                                                                                false),
+                                                                    child:
+                                                                        const Padding(
+                                                                      padding: EdgeInsets.symmetric(
+                                                                          horizontal:
+                                                                              7,
+                                                                          vertical:
+                                                                              5),
+                                                                      child:
+                                                                          Text(
+                                                                        '-\nStok',
+                                                                        textAlign:
+                                                                            TextAlign.center,
+                                                                        style:
+                                                                            TextStyle(
+                                                                          fontSize:
+                                                                              10,
+                                                                          height:
+                                                                              1.15,
+                                                                          fontWeight:
+                                                                              FontWeight.bold,
+                                                                          color:
+                                                                              Color(0xFFDC2626),
+                                                                        ),
                                                                       ),
                                                                     ),
                                                                   ),
-                                                                ),
-                                                              ],
+                                                                ],
+                                                              ),
                                                             ),
                                                           ),
-                                                        ),
-                                                        const SizedBox(width: 4),
-                                                        IconButton(
-                                                          tooltip: 'Edit Produk',
-                                                          padding: EdgeInsets.zero,
-                                                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                                                          onPressed: () => _bukaModalFormProduk(itemEdit: item),
-                                                          icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF4F46E5)),
-                                                        ),
-                                                        IconButton(
-                                                          tooltip: 'Hapus Produk',
-                                                          padding: EdgeInsets.zero,
-                                                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                                                          onPressed: () => _konfirmasiHapusProduk(item),
-                                                          icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFF94A3B8)),
-                                                        ),
-                                                      ],
+                                                          const SizedBox(
+                                                              width: 4),
+                                                          IconButton(
+                                                            tooltip:
+                                                                'Edit Produk',
+                                                            padding:
+                                                                EdgeInsets.zero,
+                                                            constraints:
+                                                                const BoxConstraints(
+                                                                    minWidth:
+                                                                        28,
+                                                                    minHeight:
+                                                                        28),
+                                                            onPressed: () =>
+                                                                _bukaModalFormProduk(
+                                                                    itemEdit:
+                                                                        item),
+                                                            icon: const Icon(
+                                                                Icons
+                                                                    .edit_outlined,
+                                                                size: 18,
+                                                                color: Color(
+                                                                    0xFF4F46E5)),
+                                                          ),
+                                                          IconButton(
+                                                            tooltip:
+                                                                'Hapus Produk',
+                                                            padding:
+                                                                EdgeInsets.zero,
+                                                            constraints:
+                                                                const BoxConstraints(
+                                                                    minWidth:
+                                                                        28,
+                                                                    minHeight:
+                                                                        28),
+                                                            onPressed: () =>
+                                                                _konfirmasiHapusProduk(
+                                                                    item),
+                                                            icon: const Icon(
+                                                                Icons
+                                                                    .delete_outline_rounded,
+                                                                size: 18,
+                                                                color: Color(
+                                                                    0xFF94A3B8)),
+                                                          ),
+                                                        ],
+                                                      ),
                                                     ),
-                                                  ),
                                                 ],
                                               ),
                                             ),

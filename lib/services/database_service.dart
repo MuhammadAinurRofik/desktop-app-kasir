@@ -6,6 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/jasa_model.dart';
 import '../models/kategori_model.dart';
 import '../models/laporan_model.dart';
+import '../models/role_model.dart';
 import '../models/stok_model.dart';
 import '../models/toko_model.dart';
 import '../models/user_model.dart';
@@ -47,7 +48,7 @@ class DatabaseService {
 
     return await openDatabase(
       dbPath,
-      version: 7,
+      version: 8,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
@@ -60,6 +61,47 @@ class DatabaseService {
     if (!adaLogoPath) {
       await db.execute("ALTER TABLE pengaturan_toko ADD COLUMN logo_path TEXT");
     }
+
+    await _createRolesTable(db);
+    await _seedDefaultRoles(db);
+  }
+
+  Future<void> _createRolesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS roles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nama_role TEXT UNIQUE NOT NULL,
+        deskripsi TEXT DEFAULT '',
+        hak_akses TEXT NOT NULL DEFAULT '',
+        is_system INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  }
+
+  Future<void> _seedDefaultRoles(Database db) async {
+    // Role Owner / Admin (akses penuh & tidak bisa dihapus)
+    await db.insert(
+      'roles',
+      {
+        'nama_role': 'admin',
+        'deskripsi': 'Pemilik Usaha / Super Admin dengan akses penuh ke seluruh fitur',
+        'hak_akses': AppPermissions.semuaIzin.join(','),
+        'is_system': 1,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+
+    // Role Kasir bawaan
+    await db.insert(
+      'roles',
+      {
+        'nama_role': 'kasir',
+        'deskripsi': 'Petugas Kasir operasional transaksi harian & cetak nota',
+        'hak_akses': AppPermissions.defaultIzinKasir.join(','),
+        'is_system': 1,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -72,6 +114,8 @@ class DatabaseService {
         role TEXT NOT NULL
       )
     ''');
+
+    await _createRolesTable(db);
 
     await db.execute('''
       CREATE TABLE barang (
@@ -211,9 +255,15 @@ class DatabaseService {
         await db.execute('ALTER TABLE pengaturan_toko ADD COLUMN logo_path TEXT');
       }
     }
+    if (oldVersion < 8) {
+      await _createRolesTable(db);
+      await _seedDefaultRoles(db);
+    }
   }
 
   Future<void> _seedDefaultData(Database db) async {
+    await _seedDefaultRoles(db);
+
     await db.insert('users', {
       'nama': 'Budi Santoso (Pemilik)',
       'username': 'admin',
@@ -260,6 +310,94 @@ class DatabaseService {
         'fitur_jasa_aktif': 1,
       },
       conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  // ==================== QUERY ROLES & HAK AKSES ====================
+  Future<List<RoleModel>> getAllRoles() async {
+    final db = await database;
+    final res = await db.query('roles', orderBy: 'is_system DESC, id ASC');
+    return res.map((e) => RoleModel.fromMap(e)).toList();
+  }
+
+  Future<RoleModel?> getRoleByName(String namaRole) async {
+    final db = await database;
+    final cleanName = namaRole.trim();
+    final res = await db.query(
+      'roles',
+      where: 'LOWER(nama_role) = ?',
+      whereArgs: [cleanName.toLowerCase()],
+      limit: 1,
+    );
+    if (res.isNotEmpty) {
+      return RoleModel.fromMap(res.first);
+    }
+    return null;
+  }
+
+  Future<int> insertRole(RoleModel role) async {
+    final db = await database;
+    return await db.insert('roles', role.toMap());
+  }
+
+  Future<int> updateRole(RoleModel role) async {
+    final db = await database;
+    if (role.id == null) return 0;
+    return await db.update(
+      'roles',
+      {
+        'nama_role': role.namaRole.trim(),
+        'deskripsi': role.deskripsi.trim(),
+        'hak_akses': role.hakAksesString,
+      },
+      where: 'id = ?',
+      whereArgs: [role.id],
+    );
+  }
+
+  /// Simpan atau perbarui role yang ditarik dari Google Sheets
+  Future<void> upsertRoleDariCloud(RoleModel role) async {
+    final db = await database;
+    final cleanName = role.namaRole.trim();
+    if (cleanName.isEmpty) return;
+
+    final existing = await db.query(
+      'roles',
+      where: 'LOWER(nama_role) = ?',
+      whereArgs: [cleanName.toLowerCase()],
+    );
+
+    if (existing.isNotEmpty) {
+      final row = existing.first;
+      // Jangan timpa role 'admin' agar pemilik tidak pernah terkunci dari cloud
+      if (cleanName.toLowerCase() == 'admin' || cleanName.toLowerCase() == 'owner') {
+        return;
+      }
+      await db.update(
+        'roles',
+        {
+          'deskripsi': role.deskripsi.trim(),
+          'hak_akses': role.hakAksesString,
+        },
+        where: 'id = ?',
+        whereArgs: [row['id']],
+      );
+    } else {
+      await db.insert('roles', {
+        'nama_role': cleanName,
+        'deskripsi': role.deskripsi.trim(),
+        'hak_akses': role.hakAksesString,
+        'is_system': role.isSystemRole ? 1 : 0,
+      });
+    }
+  }
+
+  Future<int> deleteRole(int id) async {
+    final db = await database;
+    return await db.delete(
+      'roles',
+      where: 'id = ? AND is_system = 0',
+      whereArgs: [id],
     );
   }
 

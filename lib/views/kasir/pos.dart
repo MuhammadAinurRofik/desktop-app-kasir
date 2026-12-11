@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'dart:io';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../../controllers/kasir_controller.dart';
+import '../../layouts/admin_layout.dart';
 import '../../models/jasa_model.dart';
 import '../../models/kategori_model.dart';
 import '../../models/laporan_model.dart';
+import '../../models/role_model.dart';
 import '../../models/stok_model.dart';
 import '../../models/toko_model.dart';
 import '../../models/user_model.dart';
@@ -45,6 +47,22 @@ class _KasirPosViewState extends State<KasirPosView> {
     'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
     'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
   ];
+
+  bool get _bolehLihatRiwayat =>
+      widget.user.punyaAkses(AppPermissions.lihatRiwayatKasir);
+
+  bool get _bolehBeriDiskon =>
+      widget.user.punyaAkses(AppPermissions.beriDiskon);
+
+  bool get _bolehKePanelAdmin {
+    final u = widget.user;
+    return u.punyaAkses(AppPermissions.lihatDashboard) ||
+        u.punyaAkses(AppPermissions.lihatStok) ||
+        u.punyaAkses(AppPermissions.kelolaStok) ||
+        u.punyaAkses(AppPermissions.lihatLaporan) ||
+        u.punyaAkses(AppPermissions.kelolaPengguna) ||
+        u.punyaAkses(AppPermissions.pengaturanToko);
+  }
 
   @override
   void initState() {
@@ -215,7 +233,8 @@ class _KasirPosViewState extends State<KasirPosView> {
   List<StokModel> get _produkTersaring {
     if (_kategoriAktif == 'Layanan Jasa') return [];
     return _semuaProduk.where((p) {
-      final cocokKategori = _kategoriAktif == 'Semua' || p.kategori == _kategoriAktif;
+      final cocokKategori =
+          _kategoriAktif == 'Semua' || p.kategori == _kategoriAktif;
       final q = _kataKunci.trim().toLowerCase();
       final cocokCari = q.isEmpty ||
           p.nama.toLowerCase().contains(q) ||
@@ -260,7 +279,9 @@ class _KasirPosViewState extends State<KasirPosView> {
         if (_keranjang[idx].qty < produk.stok) {
           _keranjang[idx].qty += 1;
         } else {
-          _tampilkanSnack('Jumlah sudah mencapai batas stok tersedia (${produk.stok} ${produk.satuan}).', isError: true);
+          _tampilkanSnack(
+              'Jumlah sudah mencapai batas stok tersedia (${produk.stok} ${produk.satuan}).',
+              isError: true);
         }
       } else {
         _keranjang.add(
@@ -311,7 +332,8 @@ class _KasirPosViewState extends State<KasirPosView> {
     }
   }
 
-  Future<void> _bukaDialogEditTarifCustom(CartItemModel item, {VoidCallback? onUpdated}) async {
+  Future<void> _bukaDialogEditTarifCustom(CartItemModel item,
+      {VoidCallback? onUpdated}) async {
     final tarifCtrl = TextEditingController(text: item.hargaJual.toString());
     final qtyCtrl = TextEditingController(text: item.qty.toString());
 
@@ -350,32 +372,42 @@ class _KasirPosViewState extends State<KasirPosView> {
                 ),
                 child: Text(
                   item.namaItem,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF78350F)),
+                  style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF78350F)),
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Tarif Jasa Sesuai Kondisi Lapangan (Rp)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const Text('Tarif Jasa Sesuai Kondisi Lapangan (Rp)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               TextField(
                 controller: tarifCtrl,
                 keyboardType: TextInputType.number,
                 autofocus: true,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
                   prefixText: 'Rp ',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
               ),
               const SizedBox(height: 12),
-              const Text('Jumlah Pengerjaan / Titik / Satuan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const Text('Jumlah Pengerjaan / Titik / Satuan',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
               TextField(
                 controller: qtyCtrl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 ),
               ),
             ],
@@ -384,12 +416,15 @@ class _KasirPosViewState extends State<KasirPosView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+            child:
+                const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
           ),
           ElevatedButton(
             onPressed: () {
-              final tarifBaru = int.tryParse(tarifCtrl.text.trim()) ?? item.hargaJual;
-              final qtyBaru = (int.tryParse(qtyCtrl.text.trim()) ?? 1).clamp(1, 999);
+              final tarifBaru =
+                  int.tryParse(tarifCtrl.text.trim()) ?? item.hargaJual;
+              final qtyBaru =
+                  (int.tryParse(qtyCtrl.text.trim()) ?? 1).clamp(1, 999);
               setState(() {
                 item.hargaJual = tarifBaru < 0 ? 0 : tarifBaru;
                 item.qty = qtyBaru;
@@ -400,9 +435,11 @@ class _KasirPosViewState extends State<KasirPosView> {
             style: ElevatedButton.styleFrom(
               backgroundColor: _accentAmber,
               foregroundColor: const Color(0xFF0F172A),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
-            child: const Text('Terapkan Tarif', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Terapkan Tarif',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -413,8 +450,10 @@ class _KasirPosViewState extends State<KasirPosView> {
     ScaffoldMessenger.of(context).clearSnackBars();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(pesan, style: const TextStyle(fontWeight: FontWeight.w600)),
-        backgroundColor: isError ? const Color(0xFFDC2626) : const Color(0xFF0F172A),
+        content:
+            Text(pesan, style: const TextStyle(fontWeight: FontWeight.w600)),
+        backgroundColor:
+            isError ? const Color(0xFFDC2626) : const Color(0xFF0F172A),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(milliseconds: 2400),
       ),
@@ -445,7 +484,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                 errorBluetooth = null;
               });
               try {
-                final list = await StrukService.instance.ambilDaftarPrinterBluetooth();
+                final list =
+                    await StrukService.instance.ambilDaftarPrinterBluetooth();
                 if (!ctx.mounted) return;
                 setStateDialog(() {
                   daftarPrinter = list;
@@ -457,31 +497,40 @@ class _KasirPosViewState extends State<KasirPosView> {
               } catch (e) {
                 if (!ctx.mounted) return;
                 setStateDialog(() {
-                  errorBluetooth = e.toString().replaceFirst('Exception: ', '');
+                  errorBluetooth =
+                      e.toString().replaceFirst('Exception: ', '');
                   sedangMemuat = false;
                 });
               }
             }
 
-            if (isMobile && sedangMemuat && daftarPrinter.isEmpty && errorBluetooth == null) {
+            if (isMobile &&
+                sedangMemuat &&
+                daftarPrinter.isEmpty &&
+                errorBluetooth == null) {
               Future.microtask(muatPrinterMobile);
             }
 
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Row(
                       children: [
-                        const Icon(Icons.print_rounded, color: Color(0xFF0F172A), size: 22),
+                        const Icon(Icons.print_rounded,
+                            color: Color(0xFF0F172A), size: 22),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            isMobile ? 'Cetak Printer Thermal Bluetooth' : 'Cetak Printer Thermal / Kasir',
-                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+                            isMobile
+                                ? 'Cetak Printer Thermal Bluetooth'
+                                : 'Cetak Printer Thermal / Kasir',
+                            style: const TextStyle(
+                                fontSize: 15.5, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -501,7 +550,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                   children: [
                     const Text(
                       'Lebar Kertas Thermal:',
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -509,22 +559,24 @@ class _KasirPosViewState extends State<KasirPosView> {
                       runSpacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('58 mm (Standar)', style: TextStyle(fontSize: 12)),
+                          label: const Text('58 mm (Standar)',
+                              style: TextStyle(fontSize: 12)),
                           selected: !ukuran80mm,
                           selectedColor: _accentAmber,
-                          onSelected: (_) => setStateDialog(() => ukuran80mm = false),
+                          onSelected: (_) =>
+                              setStateDialog(() => ukuran80mm = false),
                         ),
                         ChoiceChip(
-                          label: const Text('80 mm (Lebar)', style: TextStyle(fontSize: 12)),
+                          label: const Text('80 mm (Lebar)',
+                              style: TextStyle(fontSize: 12)),
                           selected: ukuran80mm,
                           selectedColor: _accentAmber,
-                          onSelected: (_) => setStateDialog(() => ukuran80mm = true),
+                          onSelected: (_) =>
+                              setStateDialog(() => ukuran80mm = true),
                         ),
                       ],
                     ),
                     const SizedBox(height: 14),
-
-                    // MODE DESKTOP (WINDOWS / MACOS): Gunakan Printer Sistem (USB / Bluetooth terpasang)
                     if (!isMobile) ...[
                       Container(
                         padding: const EdgeInsets.all(14),
@@ -538,30 +590,40 @@ class _KasirPosViewState extends State<KasirPosView> {
                           children: [
                             Text(
                               'Mode Desktop / Windows',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A)),
                             ),
                             SizedBox(height: 4),
                             Text(
                               'Klik "Pilih Printer & Cetak" untuk mencetak langsung ke printer thermal USB maupun Bluetooth yang terhubung ke Windows.',
-                              style: TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.4),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF475569),
+                                  height: 1.4),
                             ),
                           ],
                         ),
                       ),
-                    ]
-                    // MODE MOBILE (ANDROID / iOS): Daftar Printer Bluetooth
-                    else ...[
+                    ] else ...[
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
                             'Perangkat Printer Terpasang (Paired):',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569)),
                           ),
                           TextButton.icon(
-                            onPressed: sedangMemuat || sedangCetak ? null : muatPrinterMobile,
+                            onPressed: sedangMemuat || sedangCetak
+                                ? null
+                                : muatPrinterMobile,
                             icon: const Icon(Icons.refresh_rounded, size: 16),
-                            label: const Text('Refresh', style: TextStyle(fontSize: 12)),
+                            label: const Text('Refresh',
+                                style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
@@ -581,7 +643,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                           ),
                           child: Text(
                             errorBluetooth!,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFFDC2626)),
                           ),
                         )
                       else if (daftarPrinter.isEmpty)
@@ -594,7 +657,10 @@ class _KasirPosViewState extends State<KasirPosView> {
                           ),
                           child: const Text(
                             'Belum ada printer Bluetooth yang terhubung.\nSilakan pairing printer thermal Anda di Pengaturan Bluetooth HP terlebih dahulu, lalu tekan Refresh.',
-                            style: TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                            style: TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B),
+                                height: 1.4),
                           ),
                         )
                       else
@@ -603,20 +669,27 @@ class _KasirPosViewState extends State<KasirPosView> {
                           child: ListView.separated(
                             shrinkWrap: true,
                             itemCount: daftarPrinter.length,
-                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 8),
                             itemBuilder: (context, idx) {
                               final bt = daftarPrinter[idx];
                               final aktif = macTerpilih == bt.macAdress;
                               return InkWell(
-                                onTap: () => setStateDialog(() => macTerpilih = bt.macAdress),
+                                onTap: () => setStateDialog(
+                                    () => macTerpilih = bt.macAdress),
                                 borderRadius: BorderRadius.circular(12),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
                                   decoration: BoxDecoration(
-                                    color: aktif ? _accentAmberSoft : const Color(0xFFF8FAFC),
+                                    color: aktif
+                                        ? _accentAmberSoft
+                                        : const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: aktif ? _accentAmber : const Color(0xFFE2E8F0),
+                                      color: aktif
+                                          ? _accentAmber
+                                          : const Color(0xFFE2E8F0),
                                       width: aktif ? 1.5 : 1,
                                     ),
                                   ),
@@ -625,26 +698,34 @@ class _KasirPosViewState extends State<KasirPosView> {
                                       Icon(
                                         Icons.bluetooth_connected_rounded,
                                         size: 20,
-                                        color: aktif ? const Color(0xFFD97706) : const Color(0xFF64748B),
+                                        color: aktif
+                                            ? const Color(0xFFD97706)
+                                            : const Color(0xFF64748B),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               bt.name,
-                                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                              style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold),
                                             ),
                                             Text(
                                               bt.macAdress,
-                                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF64748B)),
                                             ),
                                           ],
                                         ),
                                       ),
                                       if (aktif)
-                                        const Icon(Icons.check_circle_rounded, color: _checkoutGreen, size: 20),
+                                        const Icon(Icons.check_circle_rounded,
+                                            color: _checkoutGreen, size: 20),
                                     ],
                                   ),
                                 ),
@@ -659,7 +740,8 @@ class _KasirPosViewState extends State<KasirPosView> {
               actions: [
                 TextButton(
                   onPressed: sedangCetak ? null : () => Navigator.pop(ctx),
-                  child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+                  child: const Text('Batal',
+                      style: TextStyle(color: Color(0xFF64748B))),
                 ),
                 ElevatedButton.icon(
                   onPressed: (sedangCetak || (isMobile && macTerpilih == null))
@@ -671,14 +753,16 @@ class _KasirPosViewState extends State<KasirPosView> {
                           });
                           try {
                             if (!isMobile) {
-                              final dicetak = await StrukService.instance.cetakViaPrinterSistem(
+                              final dicetak = await StrukService.instance
+                                  .cetakViaPrinterSistem(
                                 nota: nota,
                                 profilToko: _profilToko,
                                 ukuran80mm: ukuran80mm,
                               );
                               if (ctx.mounted) Navigator.pop(ctx);
                               if (dicetak) {
-                                _tampilkanSnack('Struk ${nota.noNota} dikirim ke printer!');
+                                _tampilkanSnack(
+                                    'Struk ${nota.noNota} dikirim ke printer!');
                               }
                             } else {
                               await StrukService.instance.cetakKePrinterThermal(
@@ -688,13 +772,16 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 ukuran80mm: ukuran80mm,
                               );
                               if (ctx.mounted) Navigator.pop(ctx);
-                              _tampilkanSnack('Struk ${nota.noNota} berhasil dicetak ke printer thermal!');
+                              _tampilkanSnack(
+                                  'Struk ${nota.noNota} berhasil dicetak ke printer thermal!');
                             }
                           } catch (e) {
                             if (ctx.mounted) {
                               setStateDialog(() {
                                 sedangCetak = false;
-                                errorBluetooth = e.toString().replaceFirst('Exception: ', '');
+                                errorBluetooth = e
+                                    .toString()
+                                    .replaceFirst('Exception: ', '');
                               });
                             }
                           }
@@ -702,13 +789,16 @@ class _KasirPosViewState extends State<KasirPosView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0F172A),
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.print_rounded, size: 18),
                   label: Text(
                     sedangCetak
                         ? 'Menyiapkan...'
-                        : (isMobile ? 'Cetak Sekarang' : 'Pilih Printer & Cetak'),
+                        : (isMobile
+                            ? 'Cetak Sekarang'
+                            : 'Pilih Printer & Cetak'),
                   ),
                 ),
               ],
@@ -757,11 +847,15 @@ class _KasirPosViewState extends State<KasirPosView> {
                 controller: noWaCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: 081234567890 (kosongkan untuk pilih kontak)',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  hintText:
+                      'Contoh: 081234567890 (kosongkan untuk pilih kontak)',
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                   prefixIcon: const Icon(Icons.phone_android_rounded, size: 18),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                 ),
               ),
               const SizedBox(height: 12),
@@ -774,7 +868,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                 ),
                 child: const Text(
                   'Teks nota lengkap berisi rincian item, total bayar, dan kembalian akan otomatis disiapkan di kolom chat WhatsApp.',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF166534), height: 1.35),
+                  style: TextStyle(
+                      fontSize: 11.5, color: Color(0xFF166534), height: 1.35),
                 ),
               ),
             ],
@@ -783,7 +878,8 @@ class _KasirPosViewState extends State<KasirPosView> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+            child:
+                const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
           ),
           ElevatedButton.icon(
             onPressed: () async {
@@ -805,10 +901,12 @@ class _KasirPosViewState extends State<KasirPosView> {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF16A34A),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(Icons.send_rounded, size: 17),
-            label: const Text('Buka WhatsApp', style: TextStyle(fontWeight: FontWeight.bold)),
+            label: const Text('Buka WhatsApp',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -833,25 +931,28 @@ class _KasirPosViewState extends State<KasirPosView> {
         const SizedBox(height: 8),
         Row(
           children: [
-            // 1. Printer Thermal Bluetooth
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => _bukaDialogPrinterThermal(nota),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF0F172A),
                   side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
-                icon: const Icon(Icons.print_rounded, size: 17, color: Color(0xFF0F172A)),
+                icon: const Icon(Icons.print_rounded,
+                    size: 17, color: Color(0xFF0F172A)),
                 label: const FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Thermal BT', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Text('Thermal BT',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            // 2. PDF / Share File
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () async {
@@ -861,25 +962,30 @@ class _KasirPosViewState extends State<KasirPosView> {
                       profilToko: _profilToko,
                     );
                   } catch (e) {
-                    _tampilkanSnack('Gagal membuat struk PDF: $e', isError: true);
+                    _tampilkanSnack('Gagal membuat struk PDF: $e',
+                        isError: true);
                   }
                 },
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFFBE123C),
                   side: const BorderSide(color: Color(0xFFFECDD3)),
                   backgroundColor: const Color(0xFFFFF1F2),
-                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 17, color: Color(0xFFBE123C)),
+                icon: const Icon(Icons.picture_as_pdf_rounded,
+                    size: 17, color: Color(0xFFBE123C)),
                 label: const FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('Struk PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Text('Struk PDF',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
             const SizedBox(width: 8),
-            // 3. WhatsApp
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => _bukaDialogKirimWhatsApp(nota),
@@ -887,13 +993,18 @@ class _KasirPosViewState extends State<KasirPosView> {
                   foregroundColor: const Color(0xFF15803D),
                   side: const BorderSide(color: Color(0xFFBBF7D0)),
                   backgroundColor: const Color(0xFFF0FDF4),
-                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
-                icon: const Icon(Icons.chat_rounded, size: 17, color: Color(0xFF16A34A)),
+                icon: const Icon(Icons.chat_rounded,
+                    size: 17, color: Color(0xFF16A34A)),
                 label: const FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('WhatsApp', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  child: Text('WhatsApp',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
               ),
             ),
@@ -905,6 +1016,7 @@ class _KasirPosViewState extends State<KasirPosView> {
 
   /// Modal Riwayat Transaksi Kasir (HANYA LIHAT / READ-ONLY TANPA AKSI EDIT/HAPUS)
   Future<void> _bukaModalRiwayatKasir() async {
+    if (!_bolehLihatRiwayat) return;
     await SheetsSyncService.instance.tarikDataDariSheets();
     final semuaRiwayat = await _controller.ambilRiwayatTransaksiKasir();
     if (!mounted) return;
@@ -928,8 +1040,10 @@ class _KasirPosViewState extends State<KasirPosView> {
               if (cariNota.trim().isNotEmpty) {
                 final q = cariNota.toLowerCase();
                 final cocokNota = trx.noNota.toLowerCase().contains(q);
-                final cocokPelanggan = trx.namaPelanggan.toLowerCase().contains(q);
-                final cocokItem = trx.items.any((i) => i.namaItem.toLowerCase().contains(q));
+                final cocokPelanggan =
+                    trx.namaPelanggan.toLowerCase().contains(q);
+                final cocokItem =
+                    trx.items.any((i) => i.namaItem.toLowerCase().contains(q));
                 if (!cocokNota && !cocokPelanggan && !cocokItem) return false;
               }
               return true;
@@ -937,7 +1051,8 @@ class _KasirPosViewState extends State<KasirPosView> {
 
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20)),
               titlePadding: const EdgeInsets.fromLTRB(20, 18, 16, 10),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -952,7 +1067,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                             color: _accentAmberSoft,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.history_rounded, color: Color(0xFFD97706), size: 20),
+                          child: const Icon(Icons.history_rounded,
+                              color: Color(0xFFD97706), size: 20),
                         ),
                         const SizedBox(width: 10),
                         const Expanded(
@@ -963,13 +1079,17 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 'Riwayat Transaksi Kasir',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0F172A)),
                               ),
                               Text(
                                 'Klik nota untuk pratinjau & cetak ulang struk',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                style: TextStyle(
+                                    fontSize: 11, color: Color(0xFF64748B)),
                               ),
                             ],
                           ),
@@ -979,7 +1099,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.close,
+                        size: 20, color: Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -998,33 +1119,44 @@ class _KasirPosViewState extends State<KasirPosView> {
                           width: 340,
                           height: 40,
                           child: TextField(
-                            onChanged: (val) => setStateDialog(() => cariNota = val),
+                            onChanged: (val) =>
+                                setStateDialog(() => cariNota = val),
                             style: const TextStyle(fontSize: 13),
                             decoration: InputDecoration(
                               hintText: 'Cari no. nota, pelanggan, atau item...',
-                              hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
-                              prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                              hintStyle: const TextStyle(
+                                  fontSize: 12.5, color: Color(0xFF94A3B8)),
+                              prefixIcon: const Icon(Icons.search,
+                                  size: 18, color: Color(0xFF94A3B8)),
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                                borderSide:
+                                    const BorderSide(color: Color(0xFFCBD5E1)),
                               ),
                             ),
                           ),
                         ),
                         ChoiceChip(
-                          label: const Text('Hari Ini', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          label: const Text('Hari Ini',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
                           selected: hanyaHariIni,
                           selectedColor: _accentAmber,
                           showCheckmark: false,
-                          onSelected: (_) => setStateDialog(() => hanyaHariIni = true),
+                          onSelected: (_) =>
+                              setStateDialog(() => hanyaHariIni = true),
                         ),
                         ChoiceChip(
-                          label: const Text('Semua Riwayat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          label: const Text('Semua Riwayat',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600)),
                           selected: !hanyaHariIni,
                           selectedColor: _accentAmber,
                           showCheckmark: false,
-                          onSelected: (_) => setStateDialog(() => hanyaHariIni = false),
+                          onSelected: (_) =>
+                              setStateDialog(() => hanyaHariIni = false),
                         ),
                       ],
                     ),
@@ -1035,38 +1167,46 @@ class _KasirPosViewState extends State<KasirPosView> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.receipt_long_outlined, size: 40, color: Color(0xFF94A3B8)),
+                                  const Icon(Icons.receipt_long_outlined,
+                                      size: 40, color: Color(0xFF94A3B8)),
                                   const SizedBox(height: 10),
                                   Text(
                                     hanyaHariIni
                                         ? 'Belum ada transaksi hari ini'
                                         : 'Riwayat transaksi tidak ditemukan',
-                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                                    style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF334155)),
                                   ),
                                 ],
                               ),
                             )
                           : ListView.separated(
                               itemCount: listTampil.length,
-                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 10),
                               itemBuilder: (context, index) {
                                 final nota = listTampil[index];
                                 return InkWell(
                                   onTap: () => _bukaDetailStrukReadOnly(nota),
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 12),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFF8FAFC),
                                       borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                                      border: Border.all(
+                                          color: const Color(0xFFE2E8F0)),
                                     ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           flex: 4,
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 nota.noNota,
@@ -1091,36 +1231,52 @@ class _KasirPosViewState extends State<KasirPosView> {
                                               const SizedBox(height: 2),
                                               Text(
                                                 _formatTanggalJam(nota.tanggal),
-                                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                                                style: const TextStyle(
+                                                    fontSize: 11,
+                                                    color: Color(0xFF64748B)),
                                               ),
                                             ],
                                           ),
                                         ),
                                         const SizedBox(width: 8),
                                         Column(
-                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
                                           children: [
                                             Text(
                                               _formatRupiah(nota.totalBayar),
-                                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                              style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFF0F172A)),
                                             ),
                                             const SizedBox(height: 4),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 7,
+                                                      vertical: 2),
                                               decoration: BoxDecoration(
                                                 color: Colors.white,
-                                                borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                    color: const Color(
+                                                        0xFFCBD5E1)),
                                               ),
                                               child: Text(
                                                 nota.metodeBayar,
-                                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                                                style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: Color(0xFF334155)),
                                               ),
                                             ),
                                           ],
                                         ),
                                         const SizedBox(width: 4),
-                                        const Icon(Icons.chevron_right_rounded, size: 19, color: Color(0xFF94A3B8)),
+                                        const Icon(Icons.chevron_right_rounded,
+                                            size: 19, color: Color(0xFF94A3B8)),
                                       ],
                                     ),
                                   ),
@@ -1137,7 +1293,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF0F172A),
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   child: const Text('Tutup'),
                 ),
@@ -1166,7 +1323,10 @@ class _KasirPosViewState extends State<KasirPosView> {
           children: [
             const Text(
               'Detail & Cetak Ulang Struk',
-              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+              style: TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A)),
             ),
             IconButton(
               onPressed: () => Navigator.pop(ctx),
@@ -1199,19 +1359,22 @@ class _KasirPosViewState extends State<KasirPosView> {
                       Text(
                         namaUsaha.toUpperCase(),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.bold),
                       ),
                       if (alamatUsaha.isNotEmpty)
                         Text(
                           alamatUsaha,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF64748B)),
                         ),
                       if (telpUsaha.isNotEmpty)
                         Text(
                           'WA/Telp: $telpUsaha',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF64748B)),
                         ),
                       const Divider(height: 20),
                       _barisStruk('No. Nota', nota.noNota, isBold: true),
@@ -1231,12 +1394,14 @@ class _KasirPosViewState extends State<KasirPosView> {
                               Expanded(
                                 child: Text(
                                   '${i.qty}x ${i.namaItem}',
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF334155)),
                                 ),
                               ),
                               Text(
                                 _formatRupiah(i.subtotal),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -1253,14 +1418,17 @@ class _KasirPosViewState extends State<KasirPosView> {
                           ),
                           child: Text(
                             'Catatan: ${nota.catatan}',
-                            style: const TextStyle(fontSize: 11.5, color: Color(0xFF78350F)),
+                            style: const TextStyle(
+                                fontSize: 11.5, color: Color(0xFF78350F)),
                           ),
                         ),
                       ],
                       const Divider(height: 20),
-                      _barisStruk('Total Bayar', _formatRupiah(nota.totalBayar), isBold: true, fontSize: 13.5),
+                      _barisStruk('Total Bayar', _formatRupiah(nota.totalBayar),
+                          isBold: true, fontSize: 13.5),
                       const SizedBox(height: 4),
-                      _barisStruk('Dibayar (${nota.metodeBayar})', _formatRupiah(nota.uangDiterima)),
+                      _barisStruk('Dibayar (${nota.metodeBayar})',
+                          _formatRupiah(nota.uangDiterima)),
                       const SizedBox(height: 4),
                       _barisStruk('Kembalian', _formatRupiah(nota.kembalian)),
                     ],
@@ -1278,7 +1446,8 @@ class _KasirPosViewState extends State<KasirPosView> {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0F172A),
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Tutup'),
           ),
@@ -1287,11 +1456,14 @@ class _KasirPosViewState extends State<KasirPosView> {
     );
   }
 
-  Widget _barisStruk(String label, String val, {bool isBold = false, double fontSize = 12}) {
+  Widget _barisStruk(String label, String val,
+      {bool isBold = false, double fontSize = 12}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(fontSize: fontSize, color: const Color(0xFF64748B))),
+        Text(label,
+            style: TextStyle(
+                fontSize: fontSize, color: const Color(0xFF64748B))),
         Flexible(
           child: Text(
             val,
@@ -1327,14 +1499,19 @@ class _KasirPosViewState extends State<KasirPosView> {
         return StatefulBuilder(
           builder: (ctx, setStateDialog) {
             final subtotal = _subtotalKeranjang;
-            final potongan = (int.tryParse(potonganCtrl.text.trim()) ?? 0).clamp(0, subtotal);
+            final potongan = _bolehBeriDiskon
+                ? (int.tryParse(potonganCtrl.text.trim()) ?? 0)
+                    .clamp(0, subtotal)
+                : 0;
             final totalTagihan = subtotal - potongan;
             final uangDiterima = int.tryParse(uangCtrl.text.trim()) ?? 0;
-            final kembalian = metodeBayar == 'Tunai' ? (uangDiterima - totalTagihan) : 0;
+            final kembalian =
+                metodeBayar == 'Tunai' ? (uangDiterima - totalTagihan) : 0;
 
             return AlertDialog(
               backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20)),
               titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1342,12 +1519,16 @@ class _KasirPosViewState extends State<KasirPosView> {
                   const Expanded(
                     child: Text(
                       'Pembayaran & Cetak Nota',
-                      style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A)),
                     ),
                   ),
                   IconButton(
                     onPressed: sedangProses ? null : () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20, color: Color(0xFF64748B)),
+                    icon: const Icon(Icons.close,
+                        size: 20, color: Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -1365,7 +1546,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                             color: const Color(0xFFFEE2E2),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(errorBayar!, style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626))),
+                          child: Text(errorBayar!,
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFFDC2626))),
                         ),
                         const SizedBox(height: 12),
                       ],
@@ -1385,83 +1568,128 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 children: [
                                   const Text(
                                     'TOTAL TAGIHAN',
-                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFF92400E)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     '$_totalQtyKeranjang item dalam keranjang',
-                                    style: const TextStyle(fontSize: 12, color: Color(0xFF78350F)),
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        color: Color(0xFF78350F)),
                                   ),
                                 ],
                               ),
                             ),
                             Text(
                               _formatRupiah(totalTagihan),
-                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                              style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A)),
                             ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Nama Pelanggan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                const SizedBox(height: 6),
-                                TextField(
-                                  controller: pelangganCtrl,
-                                  decoration: InputDecoration(
-                                    hintText: 'Pelanggan Umum',
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      if (_bolehBeriDiskon)
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Nama Pelanggan',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: pelangganCtrl,
+                                    decoration: InputDecoration(
+                                      hintText: 'Pelanggan Umum',
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 11),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Potongan (Rp)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                const SizedBox(height: 6),
-                                TextField(
-                                  controller: potonganCtrl,
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (_) {
-                                    final potBaru = (int.tryParse(potonganCtrl.text.trim()) ?? 0).clamp(0, subtotal);
-                                    final tagihanBaru = subtotal - potBaru;
-                                    if (metodeBayar != 'Tunai') {
-                                      uangCtrl.text = tagihanBaru.toString();
-                                    }
-                                    setStateDialog(() {});
-                                  },
-                                  decoration: InputDecoration(
-                                    prefixText: 'Rp ',
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('Potongan (Rp)',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600)),
+                                  const SizedBox(height: 6),
+                                  TextField(
+                                    controller: potonganCtrl,
+                                    keyboardType: TextInputType.number,
+                                    onChanged: (_) {
+                                      final potBaru = (int.tryParse(
+                                                  potonganCtrl.text.trim()) ??
+                                              0)
+                                          .clamp(0, subtotal);
+                                      final tagihanBaru = subtotal - potBaru;
+                                      if (metodeBayar != 'Tunai') {
+                                        uangCtrl.text = tagihanBaru.toString();
+                                      }
+                                      setStateDialog(() {});
+                                    },
+                                    decoration: InputDecoration(
+                                      prefixText: 'Rp ',
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 12, vertical: 11),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
+                          ],
+                        )
+                      else ...[
+                        const Text('Nama Pelanggan',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600)),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: pelangganCtrl,
+                          decoration: InputDecoration(
+                            hintText: 'Pelanggan Umum',
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 11),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
-                      const Text('Metode Pembayaran', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const Text('Metode Pembayaran',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
                       Row(
                         children: ['Tunai', 'QRIS', 'Transfer'].map((m) {
                           final aktif = metodeBayar == m;
                           return Expanded(
                             child: Padding(
-                              padding: EdgeInsets.only(right: m == 'Transfer' ? 0 : 8),
+                              padding:
+                                  EdgeInsets.only(right: m == 'Transfer' ? 0 : 8),
                               child: InkWell(
                                 onTap: () {
                                   setStateDialog(() {
@@ -1473,12 +1701,17 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 },
                                 borderRadius: BorderRadius.circular(10),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 11),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 11),
                                   decoration: BoxDecoration(
-                                    color: aktif ? _accentAmber : const Color(0xFFF8FAFC),
+                                    color: aktif
+                                        ? _accentAmber
+                                        : const Color(0xFFF8FAFC),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: aktif ? _accentAmber : const Color(0xFFCBD5E1),
+                                      color: aktif
+                                          ? _accentAmber
+                                          : const Color(0xFFCBD5E1),
                                     ),
                                   ),
                                   child: Center(
@@ -1487,7 +1720,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
-                                        color: aktif ? const Color(0xFF0F172A) : const Color(0xFF475569),
+                                        color: aktif
+                                            ? const Color(0xFF0F172A)
+                                            : const Color(0xFF475569),
                                       ),
                                     ),
                                   ),
@@ -1499,17 +1734,22 @@ class _KasirPosViewState extends State<KasirPosView> {
                       ),
                       const SizedBox(height: 14),
                       if (metodeBayar == 'Tunai') ...[
-                        const Text('Uang Tunai Diterima (Rp)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        const Text('Uang Tunai Diterima (Rp)',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 6),
                         TextField(
                           controller: uangCtrl,
                           keyboardType: TextInputType.number,
                           onChanged: (_) => setStateDialog(() {}),
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.bold),
                           decoration: InputDecoration(
                             prefixText: 'Rp ',
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 12),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1517,35 +1757,54 @@ class _KasirPosViewState extends State<KasirPosView> {
                           spacing: 8,
                           children: [
                             ActionChip(
-                              label: const Text('Uang Pas', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              onPressed: () => setStateDialog(() => uangCtrl.text = totalTagihan.toString()),
+                              label: const Text('Uang Pas',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600)),
+                              onPressed: () => setStateDialog(
+                                  () => uangCtrl.text = totalTagihan.toString()),
                             ),
                             ActionChip(
-                              label: const Text('Rp 50.000', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              onPressed: () => setStateDialog(() => uangCtrl.text = '50000'),
+                              label: const Text('Rp 50.000',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600)),
+                              onPressed: () => setStateDialog(
+                                  () => uangCtrl.text = '50000'),
                             ),
                             ActionChip(
-                              label: const Text('Rp 100.000', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              onPressed: () => setStateDialog(() => uangCtrl.text = '100000'),
+                              label: const Text('Rp 100.000',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600)),
+                              onPressed: () => setStateDialog(
+                                  () => uangCtrl.text = '100000'),
                             ),
                           ],
                         ),
                         const SizedBox(height: 10),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: kembalian >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                            color: kembalian >= 0
+                                ? const Color(0xFFECFDF5)
+                                : const Color(0xFFFEF2F2),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                kembalian >= 0 ? 'Kembalian Pelanggan' : 'Uang Tunai Kurang',
+                                kembalian >= 0
+                                    ? 'Kembalian Pelanggan'
+                                    : 'Uang Tunai Kurang',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: kembalian >= 0 ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                                  color: kembalian >= 0
+                                      ? const Color(0xFF065F46)
+                                      : const Color(0xFF991B1B),
                                 ),
                               ),
                               Text(
@@ -1553,7 +1812,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.bold,
-                                  color: kembalian >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                                  color: kembalian >= 0
+                                      ? const Color(0xFF059669)
+                                      : const Color(0xFFDC2626),
                                 ),
                               ),
                             ],
@@ -1562,18 +1823,23 @@ class _KasirPosViewState extends State<KasirPosView> {
                         const SizedBox(height: 14),
                       ],
                       const Text(
-                        'Catatan Pengerjaan / Keterangan Potongan',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                        'Catatan Pengerjaan / Keterangan Transaksi',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: catatanCtrl,
                         maxLines: 2,
                         decoration: InputDecoration(
-                          hintText: 'Contoh: Potongan langganan / detail pengerjaan...',
-                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          hintText:
+                              'Contoh: Detail pengerjaan atau keterangan...',
+                          hintStyle: const TextStyle(
+                              fontSize: 12, color: Color(0xFF94A3B8)),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
                         ),
                       ),
                     ],
@@ -1583,30 +1849,35 @@ class _KasirPosViewState extends State<KasirPosView> {
               actions: [
                 TextButton(
                   onPressed: sedangProses ? null : () => Navigator.pop(ctx),
-                  child: const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
+                  child: const Text('Batal',
+                      style: TextStyle(color: Color(0xFF64748B))),
                 ),
                 ElevatedButton.icon(
                   onPressed: sedangProses
                       ? null
                       : () async {
-                          if (metodeBayar == 'Tunai' && uangDiterima < totalTagihan) {
+                          if (metodeBayar == 'Tunai' &&
+                              uangDiterima < totalTagihan) {
                             setStateDialog(() {
-                              errorBayar = 'Nominal uang tunai masih kurang dari total tagihan.';
+                              errorBayar =
+                                  'Nominal uang tunai masih kurang dari total tagihan.';
                             });
                             return;
                           }
 
                           setStateDialog(() => sedangProses = true);
 
-                          // Tarik stok terbaru dari Google Sheets sebelum memotong stok & menyimpan transaksi
-                          await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
+                          await SheetsSyncService.instance
+                              .tarikDataDariSheets(paksa: true);
 
                           String catatanFinal = catatanCtrl.text.trim();
                           if (potongan > 0 && catatanFinal.isEmpty) {
-                            catatanFinal = 'Potongan harga sebesar ${_formatRupiah(potongan)}';
+                            catatanFinal =
+                                'Potongan harga sebesar ${_formatRupiah(potongan)}';
                           }
 
-                          final notaSelesai = await _controller.simpanTransaksiKasir(
+                          final notaSelesai =
+                              await _controller.simpanTransaksiKasir(
                             keranjang: List<CartItemModel>.from(_keranjang),
                             namaKasir: widget.user.nama,
                             namaPelanggan: pelangganCtrl.text,
@@ -1626,8 +1897,10 @@ class _KasirPosViewState extends State<KasirPosView> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _checkoutGreen,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
                   icon: const Icon(Icons.check_circle_outline, size: 18),
                   label: Text(
@@ -1667,17 +1940,24 @@ class _KasirPosViewState extends State<KasirPosView> {
                     color: Color(0xFFDCFCE7),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_rounded, size: 32, color: _checkoutGreen),
+                  child: const Icon(Icons.check_rounded,
+                      size: 32, color: _checkoutGreen),
                 ),
                 const SizedBox(height: 12),
                 const Text(
                   'Transaksi Berhasil Dicatat!',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A)),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   nota.noNota,
-                  style: const TextStyle(fontSize: 12.5, fontFamily: 'monospace', color: Color(0xFF64748B)),
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontFamily: 'monospace',
+                      color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 16),
                 Container(
@@ -1699,19 +1979,22 @@ class _KasirPosViewState extends State<KasirPosView> {
                       Text(
                         namaUsaha.toUpperCase(),
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.bold),
                       ),
                       if (alamatUsaha.isNotEmpty)
                         Text(
                           alamatUsaha,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF64748B)),
                         ),
                       if (telpUsaha.isNotEmpty)
                         Text(
                           'WA/Telp: $telpUsaha',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Color(0xFF64748B)),
                         ),
                       const Divider(height: 20),
                       ...nota.items.map(
@@ -1723,12 +2006,14 @@ class _KasirPosViewState extends State<KasirPosView> {
                               Expanded(
                                 child: Text(
                                   '${i.qty}x ${i.namaItem}',
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF334155)),
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Color(0xFF334155)),
                                 ),
                               ),
                               Text(
                                 _formatRupiah(i.subtotal),
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
@@ -1738,26 +2023,38 @@ class _KasirPosViewState extends State<KasirPosView> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Total Bayar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                          Text(_formatRupiah(nota.totalBayar), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          const Text('Total Bayar',
+                              style: TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.bold)),
+                          Text(_formatRupiah(nota.totalBayar),
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Dibayar (${nota.metodeBayar})', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                          Text(_formatRupiah(nota.uangDiterima), style: const TextStyle(fontSize: 12)),
+                          Text('Dibayar (${nota.metodeBayar})',
+                              style: const TextStyle(
+                                  fontSize: 12, color: Color(0xFF64748B))),
+                          Text(_formatRupiah(nota.uangDiterima),
+                              style: const TextStyle(fontSize: 12)),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Kembalian', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                          const Text('Kembalian',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFF64748B))),
                           Text(
                             _formatRupiah(nota.kembalian),
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: _checkoutGreen),
+                            style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: _checkoutGreen),
                           ),
                         ],
                       ),
@@ -1779,9 +2076,11 @@ class _KasirPosViewState extends State<KasirPosView> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0F172A),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
-              child: const Text('Transaksi Baru', style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text('Transaksi Baru',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -1822,23 +2121,30 @@ class _KasirPosViewState extends State<KasirPosView> {
     final lower = namaKategori.toLowerCase();
     if (lower == 'semua') return Icons.grid_view_rounded;
     if (lower.contains('jasa')) return Icons.handyman_rounded;
-    if (lower.contains('makanan') || lower.contains('minuman')) return Icons.fastfood_rounded;
+    if (lower.contains('makanan') || lower.contains('minuman')) {
+      return Icons.fastfood_rounded;
+    }
     if (lower.contains('sembako')) return Icons.shopping_bag_rounded;
-    if (lower.contains('suku cadang') || lower.contains('teknis')) return Icons.settings_suggest_rounded;
+    if (lower.contains('suku cadang') || lower.contains('teknis')) {
+      return Icons.settings_suggest_rounded;
+    }
     return Icons.inventory_2_rounded;
   }
 
-  Widget _buildAvatarBulatProduk(String? pathGambar, {double radius = 34, bool isJasa = false}) {
+  Widget _buildAvatarBulatProduk(String? pathGambar,
+      {double radius = 34, bool isJasa = false}) {
     if (isJasa) {
       return CircleAvatar(
         radius: radius,
         backgroundColor: const Color(0xFFEEF2FF),
-        child: Icon(Icons.build_circle_rounded, size: radius * 1.1, color: const Color(0xFF4F46E5)),
+        child: Icon(Icons.build_circle_rounded,
+            size: radius * 1.1, color: const Color(0xFF4F46E5)),
       );
     }
 
     if (pathGambar != null && pathGambar.isNotEmpty) {
-      if (pathGambar.startsWith('http://') || pathGambar.startsWith('https://')) {
+      if (pathGambar.startsWith('http://') ||
+          pathGambar.startsWith('https://')) {
         return CircleAvatar(
           radius: radius,
           backgroundColor: const Color(0xFFF1F5F9),
@@ -1859,7 +2165,8 @@ class _KasirPosViewState extends State<KasirPosView> {
     return CircleAvatar(
       radius: radius,
       backgroundColor: const Color(0xFFF1F5F9),
-      child: Icon(Icons.inventory_2_outlined, size: radius * 0.9, color: const Color(0xFF64748B)),
+      child: Icon(Icons.inventory_2_outlined,
+          size: radius * 0.9, color: const Color(0xFF64748B)),
     );
   }
 
@@ -1907,19 +2214,26 @@ class _KasirPosViewState extends State<KasirPosView> {
                 children: [
                   const Text(
                     'Keranjang',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A)),
                   ),
                   if (_totalQtyKeranjang > 0) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: _checkoutGreen,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         '$_totalQtyKeranjang',
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Colors.white),
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white),
                       ),
                     ),
                   ],
@@ -1932,7 +2246,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                     setState(() => _keranjang.clear());
                     onStateChanged?.call();
                   },
-                  icon: const Icon(Icons.delete_sweep_outlined, size: 21, color: Color(0xFFDC2626)),
+                  icon: const Icon(Icons.delete_sweep_outlined,
+                      size: 21, color: Color(0xFFDC2626)),
                 ),
             ],
           ),
@@ -1950,18 +2265,23 @@ class _KasirPosViewState extends State<KasirPosView> {
                             color: _accentAmberSoft,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.shopping_basket_outlined, size: 28, color: _accentAmber),
+                          child: const Icon(Icons.shopping_basket_outlined,
+                              size: 28, color: _accentAmber),
                         ),
                         const SizedBox(height: 12),
                         const Text(
                           'Keranjang Masih Kosong',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF334155)),
                         ),
                         const SizedBox(height: 4),
                         const Text(
                           'Pilih produk atau jasa untuk mulai transaksi.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          style:
+                              TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                         ),
                       ],
                     ),
@@ -1972,7 +2292,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                     itemBuilder: (context, index) {
                       final item = _keranjang[index];
                       return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(14),
@@ -2019,23 +2340,32 @@ class _KasirPosViewState extends State<KasirPosView> {
                                           height: 28,
                                           decoration: BoxDecoration(
                                             color: Colors.white,
-                                            borderRadius: BorderRadius.circular(7),
-                                            border: Border.all(color: const Color(0xFFCBD5E1)),
+                                            borderRadius:
+                                                BorderRadius.circular(7),
+                                            border: Border.all(
+                                                color: const Color(0xFFCBD5E1)),
                                           ),
-                                          child: const Icon(Icons.remove, size: 15),
+                                          child:
+                                              const Icon(Icons.remove, size: 15),
                                         ),
                                       ),
                                       Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10),
                                         child: Text(
                                           '${item.qty}',
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                          style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold),
                                         ),
                                       ),
                                       InkWell(
                                         onTap: () {
-                                          if (item.tipeItem == 'produk' && item.qty >= item.maxStok) {
-                                            _tampilkanSnack('Mencapai batas stok (${item.maxStok}).', isError: true);
+                                          if (item.tipeItem == 'produk' &&
+                                              item.qty >= item.maxStok) {
+                                            _tampilkanSnack(
+                                                'Mencapai batas stok (${item.maxStok}).',
+                                                isError: true);
                                             return;
                                           }
                                           setState(() => item.qty += 1);
@@ -2046,24 +2376,30 @@ class _KasirPosViewState extends State<KasirPosView> {
                                           height: 28,
                                           decoration: BoxDecoration(
                                             color: _accentAmber,
-                                            borderRadius: BorderRadius.circular(7),
+                                            borderRadius:
+                                                BorderRadius.circular(7),
                                           ),
-                                          child: const Icon(Icons.add, size: 15, color: Colors.white),
+                                          child: const Icon(Icons.add,
+                                              size: 15, color: Colors.white),
                                         ),
                                       ),
                                       if (item.hargaFleksibel) ...[
                                         const SizedBox(width: 8),
                                         InkWell(
-                                          onTap: () => _bukaDialogEditTarifCustom(
+                                          onTap: () =>
+                                              _bukaDialogEditTarifCustom(
                                             item,
                                             onUpdated: onStateChanged,
                                           ),
                                           child: Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 7, vertical: 4),
                                             decoration: BoxDecoration(
                                               color: _accentAmberSoft,
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(color: _accentAmberBorder),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                              border: Border.all(
+                                                  color: _accentAmberBorder),
                                             ),
                                             child: const Text(
                                               'Ubah Tarif',
@@ -2109,10 +2445,15 @@ class _KasirPosViewState extends State<KasirPosView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Subtotal', style: TextStyle(fontSize: 12.5, color: Color(0xFF475569))),
+                    const Text('Subtotal',
+                        style: TextStyle(
+                            fontSize: 12.5, color: Color(0xFF475569))),
                     Text(
                       _formatRupiah(_subtotalKeranjang),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A)),
                     ),
                   ],
                 ),
@@ -2120,10 +2461,15 @@ class _KasirPosViewState extends State<KasirPosView> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Jumlah Item', style: TextStyle(fontSize: 12.5, color: Color(0xFF475569))),
+                    const Text('Jumlah Item',
+                        style: TextStyle(
+                            fontSize: 12.5, color: Color(0xFF475569))),
                     Text(
                       '$_totalQtyKeranjang item',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFD97706)),
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFD97706)),
                     ),
                   ],
                 ),
@@ -2133,11 +2479,17 @@ class _KasirPosViewState extends State<KasirPosView> {
                   children: [
                     const Text(
                       'Total',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A)),
                     ),
                     Text(
                       _formatRupiah(_subtotalKeranjang),
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
+                      style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFD97706)),
                     ),
                   ],
                 ),
@@ -2148,13 +2500,16 @@ class _KasirPosViewState extends State<KasirPosView> {
           SizedBox(
             height: 50,
             child: ElevatedButton(
-              onPressed: _keranjang.isEmpty ? null : (onCheckoutPressed ?? _bukaModalCheckout),
+              onPressed: _keranjang.isEmpty
+                  ? null
+                  : (onCheckoutPressed ?? _bukaModalCheckout),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _checkoutGreen,
                 disabledBackgroundColor: const Color(0xFFCBD5E1),
                 foregroundColor: Colors.white,
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
               ),
               child: const Text(
                 'Bayar / Checkout',
@@ -2222,11 +2577,14 @@ class _KasirPosViewState extends State<KasirPosView> {
                           hintText: isCompactScreen
                               ? 'Cari produk atau jasa...'
                               : 'Cari nama barang, kode produk, atau layanan jasa...',
-                          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search_rounded, color: _accentAmber, size: 20),
+                          hintStyle: const TextStyle(
+                              fontSize: 13, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search_rounded,
+                              color: _accentAmber, size: 20),
                           suffixIcon: _kataKunci.isNotEmpty
                               ? IconButton(
-                                  icon: const Icon(Icons.close, size: 17, color: Color(0xFF94A3B8)),
+                                  icon: const Icon(Icons.close,
+                                      size: 17, color: Color(0xFF94A3B8)),
                                   onPressed: () {
                                     _searchCtrl.clear();
                                     setState(() => _kataKunci = '');
@@ -2234,36 +2592,85 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 )
                               : null,
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                          contentPadding:
+                              const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
 
-                  // Tombol Riwayat
-                  SizedBox(
-                    height: 44,
-                    child: OutlinedButton(
-                      onPressed: _bukaModalRiwayatKasir,
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF1E293B),
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
-                        padding: EdgeInsets.symmetric(horizontal: isCompactScreen ? 10 : 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.history_rounded, size: 18, color: Color(0xFFD97706)),
-                          if (!isCompactScreen) ...[
-                            const SizedBox(width: 6),
-                            const Text('Riwayat', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                  // Tombol Kembali ke Panel Admin (jika role punya izin manajemen)
+                  if (_bolehKePanelAdmin) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AdminLayoutView(user: widget.user),
+                            ),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF4F46E5),
+                          side: const BorderSide(color: Color(0xFFC7D2FE)),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: isCompactScreen ? 10 : 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.dashboard_customize_rounded,
+                                size: 18, color: Color(0xFF4F46E5)),
+                            if (!isCompactScreen) ...[
+                              const SizedBox(width: 6),
+                              const Text('Panel Admin',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold)),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+
+                  // Tombol Riwayat (hanya tampil jika role punya izin lihatRiwayatKasir)
+                  if (_bolehLihatRiwayat) ...[
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed: _bukaModalRiwayatKasir,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1E293B),
+                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: isCompactScreen ? 10 : 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.history_rounded,
+                                size: 18, color: Color(0xFFD97706)),
+                            if (!isCompactScreen) ...[
+                              const SizedBox(width: 6),
+                              const Text('Riwayat',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
 
                   if (!isCompactScreen) ...[
                     const SizedBox(width: 8),
@@ -2280,12 +2687,16 @@ class _KasirPosViewState extends State<KasirPosView> {
                           const CircleAvatar(
                             radius: 13,
                             backgroundColor: _accentAmberSoft,
-                            child: Icon(Icons.person_rounded, size: 16, color: Color(0xFFB45309)),
+                            child: Icon(Icons.person_rounded,
+                                size: 16, color: Color(0xFFB45309)),
                           ),
                           const SizedBox(width: 8),
                           Text(
                             widget.user.nama,
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                            style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF1E293B)),
                           ),
                         ],
                       ),
@@ -2306,15 +2717,20 @@ class _KasirPosViewState extends State<KasirPosView> {
                         backgroundColor: Colors.white,
                         foregroundColor: const Color(0xFFDC2626),
                         side: const BorderSide(color: Color(0xFFFECACA)),
-                        padding: EdgeInsets.symmetric(horizontal: isCompactScreen ? 10 : 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: EdgeInsets.symmetric(
+                            horizontal: isCompactScreen ? 10 : 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       child: Row(
                         children: [
                           const Icon(Icons.logout_rounded, size: 17),
                           if (!isCompactScreen) ...[
                             const SizedBox(width: 6),
-                            const Text('Keluar', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                            const Text('Keluar',
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold)),
                           ],
                         ],
                       ),
@@ -2369,18 +2785,25 @@ class _KasirPosViewState extends State<KasirPosView> {
                             jenisUsaha,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Color(0xFFCBD5E1)),
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFFCBD5E1)),
                           ),
                         ],
                       ),
                     ),
                     if (!isCompactScreen) ...[
-                      _buildBannerStat('${_semuaProduk.length}'.padLeft(2, '0'), 'Total Produk'),
+                      _buildBannerStat(
+                          '${_semuaProduk.length}'.padLeft(2, '0'),
+                          'Total Produk'),
                       const SizedBox(width: 22),
-                      _buildBannerStat('${_semuaKategori.length}'.padLeft(2, '0'), 'Kategori'),
+                      _buildBannerStat(
+                          '${_semuaKategori.length}'.padLeft(2, '0'),
+                          'Kategori'),
                       if (_fiturJasaAktif) ...[
                         const SizedBox(width: 22),
-                        _buildBannerStat('${_semuaJasa.length}'.padLeft(2, '0'), 'Layanan Jasa'),
+                        _buildBannerStat(
+                            '${_semuaJasa.length}'.padLeft(2, '0'),
+                            'Layanan Jasa'),
                       ],
                     ],
                   ],
@@ -2405,12 +2828,15 @@ class _KasirPosViewState extends State<KasirPosView> {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
                         width: 108,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
                           color: aktif ? _accentAmber : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: aktif ? _accentAmber : const Color(0xFFFEF3C7),
+                            color: aktif
+                                ? _accentAmber
+                                : const Color(0xFFFEF3C7),
                             width: 1.4,
                           ),
                         ),
@@ -2421,13 +2847,17 @@ class _KasirPosViewState extends State<KasirPosView> {
                               width: 32,
                               height: 32,
                               decoration: BoxDecoration(
-                                color: aktif ? Colors.white.withValues(alpha: 0.25) : _accentAmberSoft,
+                                color: aktif
+                                    ? Colors.white.withValues(alpha: 0.25)
+                                    : _accentAmberSoft,
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 _ikonUntukKategori(namaKat),
                                 size: 17,
-                                color: aktif ? Colors.white : const Color(0xFFD97706),
+                                color: aktif
+                                    ? Colors.white
+                                    : const Color(0xFFD97706),
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -2439,7 +2869,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
-                                color: aktif ? Colors.white : const Color(0xFF1E293B),
+                                color: aktif
+                                    ? Colors.white
+                                    : const Color(0xFF1E293B),
                               ),
                             ),
                           ],
@@ -2456,12 +2888,18 @@ class _KasirPosViewState extends State<KasirPosView> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    _kategoriAktif == 'Semua' ? 'Daftar Produk & Layanan' : _kategoriAktif,
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                    _kategoriAktif == 'Semua'
+                        ? 'Daftar Produk & Layanan'
+                        : _kategoriAktif,
+                    style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0F172A)),
                   ),
                   Text(
                     '${gridItems.length} item tersedia',
-                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    style: const TextStyle(
+                        fontSize: 12, color: Color(0xFF64748B)),
                   ),
                 ],
               ),
@@ -2477,18 +2915,23 @@ class _KasirPosViewState extends State<KasirPosView> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.search_off_rounded, size: 42, color: Color(0xFF94A3B8)),
+                                Icon(Icons.search_off_rounded,
+                                    size: 42, color: Color(0xFF94A3B8)),
                                 SizedBox(height: 10),
                                 Text(
                                   'Item tidak ditemukan',
-                                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: Color(0xFF334155)),
+                                  style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF334155)),
                                 ),
                               ],
                             ),
                           )
                         : GridView.builder(
                             padding: const EdgeInsets.only(top: 6, bottom: 12),
-                            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                            gridDelegate:
+                                SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: isCompactScreen ? 195 : 235,
                               mainAxisSpacing: 14,
                               crossAxisSpacing: 14,
@@ -2501,19 +2944,24 @@ class _KasirPosViewState extends State<KasirPosView> {
 
                               if (isJasa) {
                                 final jasa = entry['data'] as JasaModel;
-                                final terpilih = _adaDiKeranjang('jasa', jasa.kode);
+                                final terpilih =
+                                    _adaDiKeranjang('jasa', jasa.kode);
                                 return _buildItemCard(
                                   nama: jasa.nama,
-                                  subInfo: jasa.hargaFleksibel ? 'Tarif Custom • Fleksibel' : 'Tarif Tetap • Terkunci',
+                                  subInfo: jasa.hargaFleksibel
+                                      ? 'Tarif Custom • Fleksibel'
+                                      : 'Tarif Tetap • Terkunci',
                                   harga: jasa.harga,
                                   isSelected: terpilih,
                                   isHabis: false,
-                                  avatar: _buildAvatarBulatProduk(null, radius: 32, isJasa: true),
+                                  avatar: _buildAvatarBulatProduk(null,
+                                      radius: 32, isJasa: true),
                                   onTap: () => _tambahJasaKeKeranjang(jasa),
                                 );
                               } else {
                                 final produk = entry['data'] as StokModel;
-                                final terpilih = _adaDiKeranjang('produk', produk.kode);
+                                final terpilih =
+                                    _adaDiKeranjang('produk', produk.kode);
                                 final habis = produk.stok <= 0;
                                 return _buildItemCard(
                                   nama: produk.nama,
@@ -2523,7 +2971,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                                   harga: produk.jual,
                                   isSelected: terpilih,
                                   isHabis: habis,
-                                  avatar: _buildAvatarBulatProduk(produk.gambar, radius: 32),
+                                  avatar: _buildAvatarBulatProduk(produk.gambar,
+                                      radius: 32),
                                   onTap: () => _tambahProdukKeKeranjang(produk),
                                 );
                               }
@@ -2553,7 +3002,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                         height: 58,
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         decoration: BoxDecoration(
-                          color: _keranjang.isEmpty ? const Color(0xFF1E293B) : _checkoutGreen,
+                          color: _keranjang.isEmpty
+                              ? const Color(0xFF1E293B)
+                              : _checkoutGreen,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
@@ -2568,7 +3019,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 22),
+                                const Icon(Icons.shopping_bag_rounded,
+                                    color: Colors.white, size: 22),
                                 const SizedBox(width: 10),
                                 Text(
                                   _keranjang.isEmpty
@@ -2593,7 +3045,8 @@ class _KasirPosViewState extends State<KasirPosView> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(Icons.keyboard_arrow_up_rounded, color: Colors.white, size: 22),
+                                const Icon(Icons.keyboard_arrow_up_rounded,
+                                    color: Colors.white, size: 22),
                               ],
                             ),
                           ],
@@ -2634,7 +3087,8 @@ class _KasirPosViewState extends State<KasirPosView> {
       children: [
         Text(
           angka,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: _accentAmber),
+          style: const TextStyle(
+              fontSize: 20, fontWeight: FontWeight.bold, color: _accentAmber),
         ),
         const SizedBox(height: 2),
         Text(
@@ -2692,7 +3146,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                         height: 1.25,
                         color: isHabis
                             ? const Color(0xFF94A3B8)
-                            : (isSelected ? Colors.white : const Color(0xFF0F172A)),
+                            : (isSelected
+                                ? Colors.white
+                                : const Color(0xFF0F172A)),
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -2705,7 +3161,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                         fontSize: 10.5,
                         color: isHabis
                             ? const Color(0xFFEF4444)
-                            : (isSelected ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF94A3B8)),
+                            : (isSelected
+                                ? Colors.white.withValues(alpha: 0.9)
+                                : const Color(0xFF94A3B8)),
                       ),
                     ),
                   ],
@@ -2723,7 +3181,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                           fontWeight: FontWeight.bold,
                           color: isHabis
                               ? const Color(0xFF94A3B8)
-                              : (isSelected ? Colors.white : const Color(0xFF0F172A)),
+                              : (isSelected
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A)),
                         ),
                       ),
                     ),

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../models/role_model.dart';
 import '../models/user_model.dart';
 import '../widgets/admin_sidebar.dart';
 import '../views/admin/dashboard.dart';
@@ -17,7 +18,7 @@ class AdminLayoutView extends StatefulWidget {
 }
 
 class _AdminLayoutViewState extends State<AdminLayoutView> {
-  int _selectedIndex = 0;
+  late int _selectedIndex;
   int _sidebarRefreshCount = 0;
 
   final List<String> _judulHalaman = const [
@@ -28,14 +29,35 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
     'Usaha & Akun',
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _selectedIndex = _cariIndexPertamaDiizinkan();
+  }
+
+  int _cariIndexPertamaDiizinkan() {
+    final u = widget.user;
+    if (u.punyaAkses(AppPermissions.lihatDashboard)) return 0;
+    if (u.punyaAkses(AppPermissions.lihatStok) ||
+        u.punyaAkses(AppPermissions.kelolaStok)) {
+      return 1;
+    }
+    if (u.punyaAkses(AppPermissions.lihatLaporan)) return 3;
+    if (u.punyaAkses(AppPermissions.kelolaPengguna) ||
+        u.punyaAkses(AppPermissions.pengaturanToko)) {
+      return 4;
+    }
+    return 0;
+  }
+
   Widget _buildActivePage() {
     switch (_selectedIndex) {
       case 0:
         return const AdminDashboardContent();
       case 1:
-        return const AdminStokView();
+        return AdminStokView(currentUser: widget.user);
       case 2:
-        return const AdminJasaView();
+        return AdminJasaView(currentUser: widget.user);
       case 3:
         return const AdminLaporanView();
       case 4:
@@ -67,21 +89,24 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
               elevation: 0,
               title: Text(
                 _judulHalaman[_selectedIndex],
-                style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
               ),
               actions: [
                 Padding(
                   padding: const EdgeInsets.only(right: 14),
                   child: Center(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         widget.user.nama,
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                            fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),

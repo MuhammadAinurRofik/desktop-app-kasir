@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/auth_controller.dart';
 import '../../layouts/admin_layout.dart';
+import '../../models/role_model.dart';
 import '../../models/user_model.dart';
+import '../../services/database_service.dart';
 import '../../services/sheets_sync_service.dart';
 import '../kasir/pos.dart';
 
@@ -23,9 +25,22 @@ class _LoginViewState extends State<LoginView> {
   @override
   void initState() {
     super.initState();
-    // Tarik data terbaru (termasuk akun & profil usaha) di latar belakang
+    // Tarik data terbaru (termasuk role, akun & profil usaha) di latar belakang
     // jika URL Google Apps Script sudah terkonfigurasi di perangkat ini
     SheetsSyncService.instance.tarikDataDariSheets();
+  }
+
+  Future<UserModel> _bekaliHakAksesUser(UserModel user) async {
+    if (user.isOwner) {
+      return user.copyWith(hakAkses: AppPermissions.semuaIzin);
+    }
+
+    final roleData = await DatabaseService.instance.getRoleByName(user.roleRaw);
+    if (roleData != null) {
+      return user.copyWith(hakAkses: roleData.hakAkses);
+    }
+
+    return user;
   }
 
   Future<void> _prosesLogin() async {
@@ -51,24 +66,44 @@ class _LoginViewState extends State<LoginView> {
 
     if (!mounted) return;
 
-    setState(() => _isLoading = false);
-
     if (user == null) {
       setState(() {
+        _isLoading = false;
         _pesanError = 'Username atau kata sandi salah!';
       });
       return;
     }
 
-    if (user.role == UserRole.admin) {
+    // Muat daftar hak akses berdasarkan role yang melekat pada akun ini
+    final userDenganAkses = await _bekaliHakAksesUser(user);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    // Validasi jika role tidak memiliki satu pun hak akses aktif
+    if (!userDenganAkses.isOwner && userDenganAkses.hakAkses.isEmpty) {
+      setState(() {
+        _pesanError =
+            'Role "${userDenganAkses.roleRaw}" belum memiliki hak akses aktif. Hubungi Pemilik Usaha.';
+      });
+      return;
+    }
+
+    // Jika punya akses ke area manajemen (Dashboard / Stok / Laporan / Pengaturan)
+    if (userDenganAkses.bisaMasukPanelManajemen) {
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => AdminLayoutView(user: user!)),
+        MaterialPageRoute(
+          builder: (_) => AdminLayoutView(user: userDenganAkses),
+        ),
       );
     } else {
+      // Khusus role operasional kasir murni
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => KasirPosView(user: user!)),
+        MaterialPageRoute(
+          builder: (_) => KasirPosView(user: userDenganAkses),
+        ),
       );
     }
   }
