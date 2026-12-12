@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/role_model.dart';
 import '../models/user_model.dart';
-import '../widgets/admin_sidebar.dart';
+import '../views/admin/widgets/admin_sidebar.dart';
 import '../views/admin/dashboard.dart';
 import '../views/admin/stok.dart';
 import '../views/admin/jasa.dart';
@@ -18,6 +18,12 @@ class AdminLayoutView extends StatefulWidget {
 }
 
 class _AdminLayoutViewState extends State<AdminLayoutView> {
+  // Palet warna TokuPOS (Deep Navy, Vibrant Orange & Soft Ice Blue)
+  static const Color _navyPrimary = Color(0xFF0B4B6C);
+  static const Color _navyDark = Color(0xFF073248);
+  static const Color _orangeAccent = Color(0xFFF26E11);
+  static const Color _iceBgLight = Color(0xFFEEF7FC);
+
   late int _selectedIndex;
   int _sidebarRefreshCount = 0;
 
@@ -82,15 +88,18 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
 
         if (isMobileOrPortrait) {
           return Scaffold(
-            backgroundColor: const Color(0xFFF7F8FA),
+            backgroundColor: _iceBgLight,
             appBar: AppBar(
-              backgroundColor: const Color(0xFF1F232C),
+              backgroundColor: _navyPrimary,
               foregroundColor: Colors.white,
               elevation: 0,
               title: Text(
                 _judulHalaman[_selectedIndex],
-                style:
-                    const TextStyle(fontSize: 16.5, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: -0.2,
+                ),
               ),
               actions: [
                 Padding(
@@ -98,15 +107,34 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
                   child: Center(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
+                        color: Colors.white.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.18),
+                        ),
                       ),
-                      child: Text(
-                        widget.user.nama,
-                        style: const TextStyle(
-                            fontSize: 11.5, fontWeight: FontWeight.w600),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: _orangeAccent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            widget.user.nama,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -114,8 +142,8 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
               ],
             ),
             drawer: Drawer(
-              width: 260,
-              backgroundColor: const Color(0xFF1F232C),
+              width: 245,
+              backgroundColor: _navyDark,
               child: SafeArea(
                 child: AdminSidebar(
                   selectedIndex: _selectedIndex,
@@ -136,7 +164,7 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
 
         // Mode Tablet Landscape & Desktop
         return Scaffold(
-          backgroundColor: const Color(0xFFF7F8FA),
+          backgroundColor: _iceBgLight,
           body: Row(
             children: [
               AdminSidebar(

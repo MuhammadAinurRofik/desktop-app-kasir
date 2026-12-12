@@ -68,7 +68,7 @@ flutter_launcher_icons:
   image_path: "assets/images/logo_app.png"
   min_sdk_android: 21
   # Untuk ikon adaptif Android (agar tidak terpotong bulat/kotak di HP modern)
-  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_background: "#E8F7FE"
   adaptive_icon_foreground: "assets/images/logo_app.png"
   # Untuk aplikasi Windows Desktop (sesuai platform yang sedang Anda jalankan)
   windows:
@@ -86,6 +86,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/images/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
-import '../models/role_model.dart';
-import '../models/toko_model.dart';
-import '../models/user_model.dart';
-import '../services/database_service.dart';
-import '../views/auth/login.dart';
-import '../views/kasir/pos.dart';
+import '../../../models/role_model.dart';
+import '../../../models/toko_model.dart';
+import '../../../models/user_model.dart';
+import '../../../services/database_service.dart';
+import '../../auth/login.dart';
+import '../../kasir/pos.dart';
 
 class AdminSidebar extends StatefulWidget {
   final int selectedIndex;
@@ -26,9 +26,13 @@ class AdminSidebar extends StatefulWidget {
 }
 
 class _AdminSidebarState extends State<AdminSidebar> {
-  static const Color _bgSidebar = Color(0xFF282936);
-  static const Color _bgActiveItem = Color(0xFF363849);
-  static const Color _accentAmber = Color(0xFFF5B82E);
+  // Palet warna TokuPOS (Deep Navy, Vibrant Orange & Soft Ice Blue)
+  static const Color _navyPrimary = Color(0xFF0B4B6C);
+  static const Color _navyDark = Color(0xFF073248);
+  static const Color _navySurface = Color(0xFF0F577C);
+  static const Color _navyBorder = Color(0xFF16638A);
+  static const Color _orangeAccent = Color(0xFFF26E11);
+  static const Color _iceTint = Color(0xFFBAE6FD);
 
   TokoModel? _profilToko;
 
@@ -65,11 +69,11 @@ class _AdminSidebarState extends State<AdminSidebar> {
   Widget _buildLogoToko(String? logoPath, String namaUsaha) {
     final fallbackInisial = Center(
       child: Text(
-        namaUsaha.isNotEmpty ? namaUsaha[0].toUpperCase() : 'U',
+        namaUsaha.isNotEmpty ? namaUsaha[0].toUpperCase() : 'T',
         style: const TextStyle(
           fontSize: 19,
           fontWeight: FontWeight.bold,
-          color: Color(0xFF0F172A),
+          color: Colors.white,
         ),
       ),
     );
@@ -79,8 +83,15 @@ class _AdminSidebarState extends State<AdminSidebar> {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: _accentAmber,
+          color: _orangeAccent,
           borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: _orangeAccent.withValues(alpha: 0.3),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
         child: fallbackInisial,
       );
@@ -95,7 +106,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
         width: 44,
         height: 44,
         decoration: BoxDecoration(
-          color: _accentAmber,
+          color: _orangeAccent,
           borderRadius: BorderRadius.circular(12),
         ),
         child: fallbackInisial,
@@ -116,7 +127,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
               fit: BoxFit.cover,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => Container(
-                color: _accentAmber,
+                color: _orangeAccent,
                 child: fallbackInisial,
               ),
             )
@@ -125,7 +136,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
               fit: BoxFit.cover,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => Container(
-                color: _accentAmber,
+                color: _orangeAccent,
                 child: fallbackInisial,
               ),
             ),
@@ -135,7 +146,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
   @override
   Widget build(BuildContext context) {
     final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
-    final jenisUsaha = _profilToko?.jenisUsaha ?? 'Panel Admin UMKM';
+    final jenisUsaha = _profilToko?.jenisUsaha ?? 'Panel Admin TokuPOS';
     final logoPath = _profilToko?.logoPath;
 
     final user = widget.user;
@@ -154,7 +165,13 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
     return Container(
       width: 245,
-      color: _bgSidebar,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_navyPrimary, _navyDark],
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -163,7 +180,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
             padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
             decoration: const BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: Color(0xFF383A4B), width: 1),
+                bottom: BorderSide(color: _navyBorder, width: 1),
               ),
             ),
             child: Row(
@@ -191,7 +208,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF94A3B8),
+                          color: _iceTint,
                         ),
                       ),
                     ],
@@ -209,15 +226,15 @@ class _AdminSidebarState extends State<AdminSidebar> {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               children: [
                 if (adaMenuUtama) ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                     child: Text(
                       'MENU UTAMA',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
+                        color: _iceTint.withValues(alpha: 0.65),
                       ),
                     ),
                   ),
@@ -247,7 +264,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     ),
                   if (bolehKasir)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(top: 4, bottom: 6),
                       child: InkWell(
                         onTap: () {
                           Navigator.pushReplacement(
@@ -262,12 +279,10 @@ class _AdminSidebarState extends State<AdminSidebar> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF10B981).withValues(alpha: 0.14),
+                            color: Colors.white.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.35),
+                              color: _iceTint.withValues(alpha: 0.35),
                             ),
                           ),
                           child: const Row(
@@ -275,7 +290,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                               Icon(
                                 Icons.point_of_sale_rounded,
                                 size: 19,
-                                color: Color(0xFF34D399),
+                                color: Color(0xFF7DD3FC),
                               ),
                               SizedBox(width: 12),
                               Expanded(
@@ -284,14 +299,14 @@ class _AdminSidebarState extends State<AdminSidebar> {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF6EE7B7),
+                                    color: Colors.white,
                                   ),
                                 ),
                               ),
                               Icon(
                                 Icons.open_in_new_rounded,
                                 size: 14,
-                                color: Color(0xFF34D399),
+                                color: Color(0xFF7DD3FC),
                               ),
                             ],
                           ),
@@ -301,15 +316,15 @@ class _AdminSidebarState extends State<AdminSidebar> {
                 ],
                 if (bolehPengaturan) ...[
                   const SizedBox(height: 14),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                     child: Text(
                       'PENGATURAN',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.8,
-                        color: Color(0xFF64748B),
+                        color: _iceTint.withValues(alpha: 0.65),
                       ),
                     ),
                   ),
@@ -328,7 +343,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
             padding: const EdgeInsets.all(16),
             decoration: const BoxDecoration(
               border: Border(
-                top: BorderSide(color: Color(0xFF383A4B), width: 1),
+                top: BorderSide(color: _navyBorder, width: 1),
               ),
             ),
             child: Column(
@@ -338,18 +353,21 @@ class _AdminSidebarState extends State<AdminSidebar> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: _bgActiveItem,
+                    color: _navySurface,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
                   ),
                   child: Row(
                     children: [
                       const CircleAvatar(
                         radius: 16,
-                        backgroundColor: _accentAmber,
+                        backgroundColor: _orangeAccent,
                         child: Icon(
                           Icons.admin_panel_settings_rounded,
                           size: 18,
-                          color: Color(0xFF0F172A),
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -374,7 +392,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 10.5,
-                                color: _accentAmber,
+                                color: Color(0xFF7DD3FC),
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -393,8 +411,10 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     );
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFFCA5A5),
-                    side: const BorderSide(color: Color(0xFF475569)),
+                    foregroundColor: const Color(0xFFFECACA),
+                    side: BorderSide(
+                      color: const Color(0xFFFCA5A5).withValues(alpha: 0.45),
+                    ),
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -431,17 +451,24 @@ class _AdminSidebarState extends State<AdminSidebar> {
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: isActive ? _accentAmber : Colors.transparent,
+            color: isActive ? _orangeAccent : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                      color: _orangeAccent.withValues(alpha: 0.3),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: Row(
             children: [
               Icon(
                 icon,
                 size: 19,
-                color: isActive
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFF94A3B8),
+                color: isActive ? Colors.white : _iceTint,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -451,8 +478,8 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     fontSize: 13,
                     fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
                     color: isActive
-                        ? const Color(0xFF0F172A)
-                        : const Color(0xFFE2E8F0),
+                        ? Colors.white
+                        : Colors.white.withValues(alpha: 0.88),
                   ),
                 ),
               ),
