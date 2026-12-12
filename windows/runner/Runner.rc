@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "Aplikasi Manajemen Bengkel Motor" "\0"
+            VALUE "FileDescription", "TokuPOS" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "app_bengkel" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "app_bengkel.exe" "\0"
-            VALUE "ProductName", "Bengkel motor" "\0"
+            VALUE "InternalName", "tokupos" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 TokuPOS. All rights reserved." "\0"
+            VALUE "OriginalFilename", "tokupos.exe" "\0"
+            VALUE "ProductName", "TokuPOS" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
