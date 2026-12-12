@@ -8,10 +8,11 @@ class AppPermissions {
   static const String lihatRiwayatKasir = 'lihat_riwayat_kasir';
   static const String beriDiskon = 'beri_diskon';
 
-  // 2. Grup Stok Barang & Layanan Jasa
+  // 2. Grup Stok Barang, Layanan Jasa & Promo Voucher
   static const String lihatStok = 'lihat_stok';
   static const String kelolaStok = 'kelola_stok';
   static const String lihatHargaModal = 'lihat_harga_modal';
+  static const String kelolaDiskon = 'kelola_diskon';
 
   // 3. Grup Laporan & Keuangan
   static const String lihatDashboard = 'lihat_dashboard';
@@ -30,6 +31,7 @@ class AppPermissions {
     lihatStok,
     kelolaStok,
     lihatHargaModal,
+    kelolaDiskon,
     lihatDashboard,
     lihatLaporan,
     exportLaporan,
@@ -55,59 +57,76 @@ class AppPermissions {
   static const List<PermissionGroup> daftarGrupIzin = [
     PermissionGroup(
       judulGrup: 'Operasional Kasir (POS)',
-      deskripsiGrup: 'Akses layar transaksi penjualan, riwayat nota, dan potongan harga',
+      deskripsiGrup:
+          'Akses layar transaksi penjualan, riwayat nota, dan penggunaan voucher di kasir',
       items: [
         PermissionItem(
           kode: aksesKasir,
           nama: 'Buka Layar Kasir (POS)',
-          keterangan: 'Mencatat transaksi penjualan produk maupun layanan jasa',
+          keterangan:
+              'Mencatat transaksi penjualan produk maupun layanan jasa',
         ),
         PermissionItem(
           kode: lihatRiwayatKasir,
           nama: 'Lihat & Cetak Ulang Riwayat Nota',
-          keterangan: 'Melihat daftar transaksi kasir dan mencetak ulang struk',
+          keterangan:
+              'Melihat daftar transaksi kasir dan mencetak ulang struk',
         ),
         PermissionItem(
           kode: beriDiskon,
-          nama: 'Berikan Potongan Harga (Diskon)',
-          keterangan: 'Mengisi nominal potongan harga manual saat proses pembayaran',
+          nama: 'Gunakan Voucher Diskon di Kasir',
+          keterangan:
+              'Memilih dan menerapkan voucher promo aktif saat proses pembayaran',
         ),
       ],
     ),
     PermissionGroup(
-      judulGrup: 'Inventaris Stok & Layanan Jasa',
-      deskripsiGrup: 'Akses katalog barang, layanan jasa, serta informasi harga modal',
+      judulGrup: 'Inventaris Stok, Jasa & Promo Voucher',
+      deskripsiGrup:
+          'Akses katalog barang, layanan jasa, harga modal, serta pengaturan promo voucher',
       items: [
         PermissionItem(
           kode: lihatStok,
           nama: 'Lihat Daftar Stok & Jasa',
-          keterangan: 'Melihat daftar barang, sisa stok, dan tarif layanan jasa',
+          keterangan:
+              'Melihat daftar barang, sisa stok, dan tarif layanan jasa',
         ),
         PermissionItem(
           kode: kelolaStok,
           nama: 'Tambah, Edit & Hapus Stok / Jasa',
-          keterangan: 'Mengubah data barang, menambah stok masuk, dan mengatur layanan jasa',
+          keterangan:
+              'Mengubah data barang, menambah stok masuk, dan mengatur layanan jasa',
         ),
         PermissionItem(
           kode: lihatHargaModal,
           nama: 'Lihat Harga Modal & Margin Laba',
-          keterangan: 'Menampilkan informasi sensitif harga beli/modal per item',
+          keterangan:
+              'Menampilkan informasi sensitif harga beli/modal per item',
+        ),
+        PermissionItem(
+          kode: kelolaDiskon,
+          nama: 'Kelola Master Diskon & Voucher',
+          keterangan:
+              'Membuka menu Diskon & Voucher untuk membuat, mengedit, atau menghapus promo',
         ),
       ],
     ),
     PermissionGroup(
       judulGrup: 'Dashboard & Laporan Keuangan',
-      deskripsiGrup: 'Akses ringkasan performa usaha, omzet, laba bersih, dan ekspor data',
+      deskripsiGrup:
+          'Akses ringkasan performa usaha, omzet, laba bersih, dan ekspor data',
       items: [
         PermissionItem(
           kode: lihatDashboard,
           nama: 'Lihat Ringkasan Dashboard',
-          keterangan: 'Melihat statistik ringkasan penjualan dan peringatan stok menipis',
+          keterangan:
+              'Melihat statistik ringkasan penjualan dan peringatan stok menipis',
         ),
         PermissionItem(
           kode: lihatLaporan,
           nama: 'Lihat Laporan Transaksi & Laba',
-          keterangan: 'Membuka riwayat lengkap transaksi dan analisis keuntungan usaha',
+          keterangan:
+              'Membuka riwayat lengkap transaksi dan analisis keuntungan usaha',
         ),
         PermissionItem(
           kode: exportLaporan,
@@ -118,17 +137,20 @@ class AppPermissions {
     ),
     PermissionGroup(
       judulGrup: 'Pengguna & Pengaturan Sistem',
-      deskripsiGrup: 'Kontrol penuh terhadap akun karyawan, role, profil toko, dan sinkronisasi',
+      deskripsiGrup:
+          'Kontrol penuh terhadap akun karyawan, role, profil toko, dan sinkronisasi',
       items: [
         PermissionItem(
           kode: kelolaPengguna,
           nama: 'Kelola Pengguna & Hak Akses Role',
-          keterangan: 'Menambah akun karyawan serta membuat atau mengubah aturan role',
+          keterangan:
+              'Menambah akun karyawan serta membuat atau mengubah aturan role',
         ),
         PermissionItem(
           kode: pengaturanToko,
           nama: 'Pengaturan Profil Toko & Sinkronisasi',
-          keterangan: 'Mengubah nama/logo usaha dan koneksi webhook Google Sheets',
+          keterangan:
+              'Mengubah nama/logo usaha dan koneksi webhook Google Sheets',
         ),
       ],
     ),
@@ -186,7 +208,8 @@ class RoleModel {
   String get hakAksesString => hakAkses.join(',');
 
   factory RoleModel.fromMap(Map<String, dynamic> map) {
-    final rawAkses = (map['hak_akses'] ?? map['hakAkses'] ?? '').toString().trim();
+    final rawAkses =
+        (map['hak_akses'] ?? map['hakAkses'] ?? '').toString().trim();
     final listAkses = rawAkses.isEmpty
         ? <String>[]
         : rawAkses
@@ -196,7 +219,10 @@ class RoleModel {
             .toList();
 
     final sysVal = map['is_system'] ?? map['isSystemRole'] ?? 0;
-    final isSystem = sysVal == 1 || sysVal == true || sysVal.toString() == '1' || sysVal.toString().toLowerCase() == 'true';
+    final isSystem = sysVal == 1 ||
+        sysVal == true ||
+        sysVal.toString() == '1' ||
+        sysVal.toString().toLowerCase() == 'true';
 
     return RoleModel(
       id: map['id'] is int ? map['id'] as int : int.tryParse('${map['id']}'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/kasir_controller.dart';
@@ -38,6 +39,10 @@ class _KasirPosViewState extends State<KasirPosView> {
   String _kataKunci = '';
   bool _isLoading = true;
 
+  String? _pesanNotif;
+  bool _notifIsError = false;
+  Timer? _notifTimer;
+
   bool get _bolehLihatRiwayat =>
       widget.user.punyaAkses(AppPermissions.lihatRiwayatKasir);
 
@@ -51,7 +56,8 @@ class _KasirPosViewState extends State<KasirPosView> {
         u.punyaAkses(AppPermissions.kelolaStok) ||
         u.punyaAkses(AppPermissions.lihatLaporan) ||
         u.punyaAkses(AppPermissions.kelolaPengguna) ||
-        u.punyaAkses(AppPermissions.pengaturanToko);
+        u.punyaAkses(AppPermissions.pengaturanToko) || 
+        u.punyaAkses(AppPermissions.kelolaDiskon);
   }
 
   @override
@@ -67,8 +73,18 @@ class _KasirPosViewState extends State<KasirPosView> {
     }
   }
 
+  void _tutupNotif() {
+    _notifTimer?.cancel();
+    _notifTimer = null;
+    if (!mounted) return;
+    setState(() {
+      _pesanNotif = null;
+    });
+  }
+
   @override
   void dispose() {
+    _notifTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -237,17 +253,17 @@ class _KasirPosViewState extends State<KasirPosView> {
   }
 
   void _tampilkanSnack(String pesan, {bool isError = false}) {
-    ScaffoldMessenger.of(context).clearSnackBars();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content:
-            Text(pesan, style: const TextStyle(fontWeight: FontWeight.w600)),
-        backgroundColor:
-            isError ? const Color(0xFFDC2626) : KasirTheme.navyPrimary,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(milliseconds: 2400),
-      ),
-    );
+    if (!mounted) return;
+    _notifTimer?.cancel();
+
+    setState(() {
+      _pesanNotif = pesan;
+      _notifIsError = isError;
+    });
+
+    _notifTimer = Timer(const Duration(milliseconds: 2600), () {
+      _tutupNotif();
+    });
   }
 
   void _tambahProdukKeKeranjang(StokModel produk) {
@@ -260,16 +276,19 @@ class _KasirPosViewState extends State<KasirPosView> {
       (e) => e.tipeItem == 'produk' && e.kodeItem == produk.kode,
     );
 
-    setState(() {
-      if (idx != -1) {
-        if (_keranjang[idx].qty < produk.stok) {
+    if (idx != -1) {
+      if (_keranjang[idx].qty < produk.stok) {
+        setState(() {
           _keranjang[idx].qty += 1;
-        } else {
-          _tampilkanSnack(
-              'Jumlah sudah mencapai batas stok tersedia (${produk.stok} ${produk.satuan}).',
-              isError: true);
-        }
+        });
       } else {
+        _tampilkanSnack(
+          'Jumlah sudah mencapai batas stok tersedia (${produk.stok} ${produk.satuan}).',
+          isError: true,
+        );
+      }
+    } else {
+      setState(() {
         _keranjang.add(
           CartItemModel(
             tipeItem: 'produk',
@@ -284,8 +303,8 @@ class _KasirPosViewState extends State<KasirPosView> {
             qty: 1,
           ),
         );
-      }
-    });
+      });
+    }
   }
 
   void _tambahJasaKeKeranjang(JasaModel jasa) {
@@ -530,6 +549,7 @@ class _KasirPosViewState extends State<KasirPosView> {
                       height: 44,
                       child: OutlinedButton(
                         onPressed: () {
+                          _notifTimer?.cancel();
                           Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
@@ -637,6 +657,7 @@ class _KasirPosViewState extends State<KasirPosView> {
                     height: 44,
                     child: OutlinedButton(
                       onPressed: () {
+                        _notifTimer?.cancel();
                         Navigator.pushReplacement(
                           context,
                           MaterialPageRoute(builder: (_) => const LoginView()),
@@ -741,6 +762,68 @@ class _KasirPosViewState extends State<KasirPosView> {
                     ],
                   ],
                 ),
+              ),
+
+              // NOTIFIKASI INLINE (Mendorong kategori ke bawah, tidak tumpang tindih)
+              AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: _pesanNotif == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: _notifIsError
+                                ? const Color(0xFFFEE2E2)
+                                : const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _notifIsError
+                                  ? const Color(0xFFFCA5A5)
+                                  : const Color(0xFF86EFAC),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _notifIsError
+                                    ? Icons.error_outline_rounded
+                                    : Icons.check_circle_outline_rounded,
+                                color: _notifIsError
+                                    ? const Color(0xFFDC2626)
+                                    : const Color(0xFF15803D),
+                                size: 19,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _pesanNotif!,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: _notifIsError
+                                        ? const Color(0xFF991B1B)
+                                        : const Color(0xFF166534),
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: _tutupNotif,
+                                child: Icon(
+                                  Icons.close,
+                                  size: 17,
+                                  color: _notifIsError
+                                      ? const Color(0xFFDC2626)
+                                      : const Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
               ),
 
               const SizedBox(height: 14),

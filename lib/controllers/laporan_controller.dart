@@ -35,6 +35,12 @@ class LaporanController {
     return '${isNegatif ? '-' : ''}Rp $buffer';
   }
 
+  int _hitungDiskon(LaporanModel item) {
+    final subtotalKotor = item.komponenJasa + item.komponenBarang;
+    final selisih = subtotalKotor - item.totalBayar;
+    return selisih > 0 ? selisih : 0;
+  }
+
   String _kodeTanggalFile() {
     final now = DateTime.now();
     return '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}';
@@ -72,7 +78,8 @@ class LaporanController {
 
     // Kop Judul Laporan
     final titleCell = sheet.cell(CellIndex.indexByString('A1'));
-    titleCell.value = TextCellValue('LAPORAN TRANSAKSI & KEUANGAN - ${namaUsaha.toUpperCase()}');
+    titleCell.value = TextCellValue(
+        'LAPORAN TRANSAKSI & KEUANGAN - ${namaUsaha.toUpperCase()}');
     titleCell.cellStyle = CellStyle(bold: true, fontSize: 13);
 
     final subCell = sheet.cell(CellIndex.indexByString('A2'));
@@ -94,6 +101,7 @@ class LaporanController {
       'Catatan Kasir',
       'Komponen Jasa (Rp)',
       'Komponen Barang (Rp)',
+      'Diskon (Rp)',
       'Total Bayar (Rp)',
       'Total Modal (Rp)',
       'Laba Bersih (Rp)',
@@ -108,13 +116,15 @@ class LaporanController {
     );
 
     for (int col = 0; col < headers.length; col++) {
-      final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 3));
+      final cell = sheet
+          .cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: 3));
       cell.value = TextCellValue(headers[col]);
       cell.cellStyle = headerStyle;
     }
 
     int totalJasa = 0;
     int totalBarang = 0;
+    int totalDiskon = 0;
     int grandTotalBayar = 0;
     int grandTotalModal = 0;
     int grandTotalLaba = 0;
@@ -127,9 +137,11 @@ class LaporanController {
           '${item.tanggal.day.toString().padLeft(2, '0')}/${item.tanggal.month.toString().padLeft(2, '0')}/${item.tanggal.year}';
       final jam =
           '${item.tanggal.hour.toString().padLeft(2, '0')}:${item.tanggal.minute.toString().padLeft(2, '0')}';
+      final diskonItem = _hitungDiskon(item);
 
       totalJasa += item.komponenJasa;
       totalBarang += item.komponenBarang;
+      totalDiskon += diskonItem;
       grandTotalBayar += item.totalBayar;
       grandTotalModal += item.totalModal;
       grandTotalLaba += item.labaBersih;
@@ -146,13 +158,15 @@ class LaporanController {
         TextCellValue(item.catatan.trim().isEmpty ? '-' : item.catatan.trim()),
         IntCellValue(item.komponenJasa),
         IntCellValue(item.komponenBarang),
+        IntCellValue(diskonItem),
         IntCellValue(item.totalBayar),
         IntCellValue(item.totalModal),
         IntCellValue(item.labaBersih),
       ];
 
       for (int col = 0; col < rowValues.length; col++) {
-        final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx));
+        final cell = sheet.cell(
+            CellIndex.indexByColumnRow(columnIndex: col, rowIndex: rowIdx));
         cell.value = rowValues[col];
         if (col == 0 || col == 2 || col == 3 || col == 6) {
           cell.cellStyle = CellStyle(horizontalAlign: HorizontalAlign.Center);
@@ -170,22 +184,24 @@ class LaporanController {
       fontColorHex: ExcelColor.fromHexString('#065F46'),
     );
 
-    final labelTotalCell =
-        sheet.cell(CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: totalRowIdx));
+    final labelTotalCell = sheet.cell(
+        CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: totalRowIdx));
     labelTotalCell.value = TextCellValue('TOTAL KESELURUHAN');
     labelTotalCell.cellStyle = totalStyle;
 
     final rekapCols = <int, int>{
       9: totalJasa,
       10: totalBarang,
-      11: grandTotalBayar,
-      12: grandTotalModal,
-      13: grandTotalLaba,
+      11: totalDiskon,
+      12: grandTotalBayar,
+      13: grandTotalModal,
+      14: grandTotalLaba,
     };
 
     for (final entry in rekapCols.entries) {
       final cell = sheet.cell(
-        CellIndex.indexByColumnRow(columnIndex: entry.key, rowIndex: totalRowIdx),
+        CellIndex.indexByColumnRow(
+            columnIndex: entry.key, rowIndex: totalRowIdx),
       );
       cell.value = IntCellValue(entry.value);
       cell.cellStyle = CellStyle(
@@ -208,9 +224,10 @@ class LaporanController {
     sheet.setColumnWidth(8, 28);
     sheet.setColumnWidth(9, 18);
     sheet.setColumnWidth(10, 18);
-    sheet.setColumnWidth(11, 18);
+    sheet.setColumnWidth(11, 16);
     sheet.setColumnWidth(12, 18);
     sheet.setColumnWidth(13, 18);
+    sheet.setColumnWidth(14, 18);
 
     final bytes = excel.encode();
     if (bytes == null) {
@@ -253,12 +270,14 @@ class LaporanController {
 
     int totalJasa = 0;
     int totalBarang = 0;
+    int totalDiskon = 0;
     int grandTotalBayar = 0;
     int grandTotalLaba = 0;
 
     for (final item in data) {
       totalJasa += item.komponenJasa;
       totalBarang += item.komponenBarang;
+      totalDiskon += _hitungDiskon(item);
       grandTotalBayar += item.totalBayar;
       grandTotalLaba += item.labaBersih;
     }
@@ -345,10 +364,16 @@ class LaporanController {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
               children: [
-                _pdfSummaryItem('Total Pendapatan Jasa', _formatAngka(totalJasa)),
-                _pdfSummaryItem('Total Penjualan Barang', _formatAngka(totalBarang)),
-                _pdfSummaryItem('Total Omzet Masuk', _formatAngka(grandTotalBayar)),
-                _pdfSummaryItem('Estimasi Laba Bersih', _formatAngka(grandTotalLaba)),
+                _pdfSummaryItem(
+                    'Total Pendapatan Jasa', _formatAngka(totalJasa)),
+                _pdfSummaryItem(
+                    'Total Penjualan Barang', _formatAngka(totalBarang)),
+                _pdfSummaryItem(
+                    'Total Potongan Diskon', _formatAngka(totalDiskon)),
+                _pdfSummaryItem(
+                    'Total Omzet Masuk', _formatAngka(grandTotalBayar)),
+                _pdfSummaryItem(
+                    'Estimasi Laba Bersih', _formatAngka(grandTotalLaba)),
               ],
             ),
           ),
@@ -364,6 +389,7 @@ class LaporanController {
               'Catatan',
               'Jasa',
               'Barang',
+              'Diskon',
               'Total Bayar',
               'Laba',
             ],
@@ -373,6 +399,7 @@ class LaporanController {
                   '${item.tanggal.day.toString().padLeft(2, '0')}/${item.tanggal.month.toString().padLeft(2, '0')}/${item.tanggal.year}';
               final jam =
                   '${item.tanggal.hour.toString().padLeft(2, '0')}:${item.tanggal.minute.toString().padLeft(2, '0')}';
+              final diskonItem = _hitungDiskon(item);
 
               return [
                 '${i + 1}',
@@ -382,6 +409,7 @@ class LaporanController {
                 item.catatan.trim().isEmpty ? '-' : item.catatan.trim(),
                 _formatAngka(item.komponenJasa),
                 _formatAngka(item.komponenBarang),
+                diskonItem > 0 ? '-${_formatAngka(diskonItem)}' : 'Rp 0',
                 _formatAngka(item.totalBayar),
                 _formatAngka(item.labaBersih),
               ];
@@ -395,19 +423,21 @@ class LaporanController {
               color: PdfColors.blueGrey800,
             ),
             cellStyle: const pw.TextStyle(fontSize: 7.5),
-            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 5),
             border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
             oddRowDecoration: const pw.BoxDecoration(color: PdfColors.grey50),
             columnWidths: {
-              0: const pw.FixedColumnWidth(22),
-              1: const pw.FixedColumnWidth(82),
-              2: const pw.FixedColumnWidth(78),
-              3: const pw.FlexColumnWidth(2.4),
-              4: const pw.FlexColumnWidth(1.5),
-              5: const pw.FixedColumnWidth(64),
-              6: const pw.FixedColumnWidth(64),
-              7: const pw.FixedColumnWidth(70),
+              0: const pw.FixedColumnWidth(20),
+              1: const pw.FixedColumnWidth(78),
+              2: const pw.FixedColumnWidth(72),
+              3: const pw.FlexColumnWidth(2.2),
+              4: const pw.FlexColumnWidth(1.4),
+              5: const pw.FixedColumnWidth(58),
+              6: const pw.FixedColumnWidth(58),
+              7: const pw.FixedColumnWidth(56),
               8: const pw.FixedColumnWidth(64),
+              9: const pw.FixedColumnWidth(60),
             },
             cellAlignments: {
               0: pw.Alignment.center,
@@ -419,14 +449,16 @@ class LaporanController {
               6: pw.Alignment.centerRight,
               7: pw.Alignment.centerRight,
               8: pw.Alignment.centerRight,
+              9: pw.Alignment.centerRight,
             },
           ),
         ],
       ),
     );
 
-    final finalPath =
-        outputPath.toLowerCase().endsWith('.pdf') ? outputPath : '$outputPath.pdf';
+    final finalPath = outputPath.toLowerCase().endsWith('.pdf')
+        ? outputPath
+        : '$outputPath.pdf';
     await File(finalPath).writeAsBytes(await pdf.save(), flush: true);
     return 'SUKSES:$finalPath';
   }

@@ -156,12 +156,17 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final bolehJasa = user.punyaAkses(AppPermissions.lihatStok) ||
         user.punyaAkses(AppPermissions.kelolaStok);
     final bolehLaporan = user.punyaAkses(AppPermissions.lihatLaporan);
+    final bolehDiskon = user.punyaAkses(AppPermissions.kelolaDiskon);
     final bolehPengaturan = user.punyaAkses(AppPermissions.kelolaPengguna) ||
         user.punyaAkses(AppPermissions.pengaturanToko);
     final bolehKasir = user.punyaAkses(AppPermissions.aksesKasir);
 
-    final adaMenuUtama =
-        bolehBeranda || bolehStok || bolehJasa || bolehLaporan || bolehKasir;
+    final adaMenuUtama = bolehBeranda ||
+        bolehStok ||
+        bolehJasa ||
+        bolehLaporan ||
+        bolehDiskon ||
+        bolehKasir;
 
     return Container(
       width: 245,
@@ -262,6 +267,12 @@ class _AdminSidebarState extends State<AdminSidebar> {
                       icon: Icons.receipt_long_rounded,
                       label: 'Laporan',
                     ),
+                  if (bolehDiskon)
+                    _buildMenuItem(
+                      index: 4,
+                      icon: Icons.local_offer_rounded,
+                      label: 'Diskon & Voucher',
+                    ),
                   if (bolehKasir)
                     Padding(
                       padding: const EdgeInsets.only(top: 4, bottom: 6),
@@ -329,7 +340,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
                     ),
                   ),
                   _buildMenuItem(
-                    index: 4,
+                    index: 5,
                     icon: Icons.store_mall_directory_rounded,
                     label: 'Usaha & Akun',
                   ),

@@ -67,7 +67,8 @@ class KasirController {
     final prefix = 'INV-$ymd-';
 
     final semuaLaporan = await _dbService.getAllLaporan();
-    final notaHariIni = semuaLaporan.where((e) => e.noNota.startsWith(prefix)).length;
+    final notaHariIni =
+        semuaLaporan.where((e) => e.noNota.startsWith(prefix)).length;
     final urutan = (notaHariIni + 1).toString().padLeft(3, '0');
     return '$prefix$urutan';
   }
@@ -88,6 +89,12 @@ class KasirController {
     required String ringkasanItem,
     required int totalBelanja,
     required int totalLaba,
+    required int komponenJasa,
+    required int komponenBarang,
+    required int diskon,
+    required int totalModal,
+    required String namaPelanggan,
+    required String catatan,
   }) async {
     await _pastikanWebhookTerisi();
     await SheetsSyncService.instance.kirimTransaksiBaru(
@@ -98,6 +105,12 @@ class KasirController {
       ringkasanItem: ringkasanItem,
       totalBelanja: totalBelanja,
       totalLaba: totalLaba,
+      komponenJasa: komponenJasa,
+      komponenBarang: komponenBarang,
+      diskon: diskon,
+      totalModal: totalModal,
+      namaPelanggan: namaPelanggan,
+      catatan: catatan,
     );
   }
 
@@ -112,13 +125,23 @@ class KasirController {
   }) async {
     final noNota = await generateNomorNota();
     final waktuTransaksi = DateTime.now();
-    final subtotal = keranjang.fold<int>(0, (sum, item) => sum + item.subtotal);
-    final totalModal = keranjang.fold<int>(0, (sum, item) => sum + item.totalModal);
+    final komponenJasa = keranjang
+        .where((item) => item.tipeItem == 'jasa')
+        .fold<int>(0, (sum, item) => sum + item.subtotal);
+    final komponenBarang = keranjang
+        .where((item) => item.tipeItem != 'jasa')
+        .fold<int>(0, (sum, item) => sum + item.subtotal);
+    final subtotal = komponenJasa + komponenBarang;
+    final totalModal =
+        keranjang.fold<int>(0, (sum, item) => sum + item.totalModal);
     final totalBayar = (subtotal - potonganHarga).clamp(0, 999999999);
     final totalLaba = totalBayar - totalModal;
     final kembalian = metodeBayar == 'Tunai'
         ? (uangDiterima - totalBayar).clamp(0, 999999999)
         : 0;
+    final pelangganFinal = namaPelanggan.trim().isEmpty
+        ? 'Pelanggan Umum'
+        : namaPelanggan.trim();
 
     final detailItems = keranjang
         .map(
@@ -139,7 +162,7 @@ class KasirController {
       noNota: noNota,
       tanggal: waktuTransaksi,
       namaKasir: namaKasir,
-      namaPelanggan: namaPelanggan.trim().isEmpty ? 'Pelanggan Umum' : namaPelanggan.trim(),
+      namaPelanggan: pelangganFinal,
       metodeBayar: metodeBayar,
       totalModal: totalModal,
       totalBayar: totalBayar,
@@ -166,6 +189,12 @@ class KasirController {
         ringkasanItem: ringkasanItem,
         totalBelanja: totalBayar,
         totalLaba: totalLaba,
+        komponenJasa: komponenJasa,
+        komponenBarang: komponenBarang,
+        diskon: potonganHarga,
+        totalModal: totalModal,
+        namaPelanggan: pelangganFinal,
+        catatan: catatan.trim(),
       ),
     );
 

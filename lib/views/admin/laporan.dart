@@ -85,13 +85,24 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   }
 
   String _formatRupiah(int angka) {
+    final prefix = angka < 0 ? '-Rp ' : 'Rp ';
     final str = angka.abs().toString();
     final buffer = StringBuffer();
     for (int i = 0; i < str.length; i++) {
       if (i > 0 && (str.length - i) % 3 == 0) buffer.write('.');
       buffer.write(str[i]);
     }
-    return 'Rp $buffer';
+    return '$prefix$buffer';
+  }
+
+  int _hitungDiskonNota(LaporanModel nota) {
+    final subtotalKotor = nota.komponenJasa + nota.komponenBarang;
+    final selisih = subtotalKotor - nota.totalBayar;
+    return selisih > 0 ? selisih : 0;
+  }
+
+  int _hitungLabaBersihNota(LaporanModel nota) {
+    return nota.totalBayar - nota.totalModal;
   }
 
   void _tampilkanNotif(String pesan, {bool isError = false}) {
@@ -107,7 +118,9 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
   List<LaporanModel> get _laporanTersaring {
     if (!_hanyaCustomAtauPotongan) return _semuaLaporan;
-    return _semuaLaporan.where((e) => e.memilikiJasaCustomAtauCatatan).toList();
+    return _semuaLaporan
+        .where((e) => e.memilikiJasaCustomAtauCatatan || _hitungDiskonNota(e) > 0)
+        .toList();
   }
 
   Future<void> _prosesEksporExcel() async {
@@ -154,6 +167,8 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = _profilToko?.alamat ?? '';
     final telpUsaha = _profilToko?.telepon ?? '';
+    final diskonNota = _hitungDiskonNota(nota);
+    final labaBersih = _hitungLabaBersihNota(nota);
 
     await showDialog(
       context: context,
@@ -177,7 +192,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
           ],
         ),
         content: SizedBox(
-          width: 450,
+          width: 460,
           child: SingleChildScrollView(
             child: Container(
               padding: const EdgeInsets.all(18),
@@ -301,12 +316,33 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   _barisInfo('Komponen Jasa', _formatRupiah(nota.komponenJasa)),
                   const SizedBox(height: 4),
                   _barisInfo('Komponen Barang', _formatRupiah(nota.komponenBarang)),
+                  if (diskonNota > 0) ...[
+                    const SizedBox(height: 4),
+                    _barisInfo(
+                      'Diskon / Potongan',
+                      '-${_formatRupiah(diskonNota)}',
+                      valueColor: const Color(0xFFD97706),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   _barisInfo('Total Bayar', _formatRupiah(nota.totalBayar), isBold: true, fontSize: 14),
                   const SizedBox(height: 4),
                   _barisInfo('Uang Diterima', _formatRupiah(nota.uangDiterima)),
                   const SizedBox(height: 4),
                   _barisInfo('Kembalian', _formatRupiah(nota.kembalian)),
+
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
+                  const SizedBox(height: 10),
+                  _barisInfo('Total Modal (HPP)', _formatRupiah(nota.totalModal)),
+                  const SizedBox(height: 4),
+                  _barisInfo(
+                    'Estimasi Laba Bersih',
+                    _formatRupiah(labaBersih),
+                    isBold: true,
+                    fontSize: 13,
+                    valueColor: labaBersih >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                  ),
                 ],
               ),
             ),
@@ -339,7 +375,13 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     );
   }
 
-  Widget _barisInfo(String label, String value, {bool isBold = false, double fontSize = 12}) {
+  Widget _barisInfo(
+    String label,
+    String value, {
+    bool isBold = false,
+    double fontSize = 12,
+    Color? valueColor,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -352,7 +394,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-              color: const Color(0xFF0F172A),
+              color: valueColor ?? const Color(0xFF0F172A),
             ),
           ),
         ),
@@ -360,8 +402,151 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     );
   }
 
-  /// Kartu Riwayat Nota khusus layar HP / sempit (< 840 px)
+  Widget _buildSummaryKpiSection(List<LaporanModel> listTampil, {required bool isCompact}) {
+    final totalOmzet = listTampil.fold<int>(0, (sum, e) => sum + e.totalBayar);
+    final totalJasa = listTampil.fold<int>(0, (sum, e) => sum + e.komponenJasa);
+    final totalBarang = listTampil.fold<int>(0, (sum, e) => sum + e.komponenBarang);
+    final totalLaba = listTampil.fold<int>(0, (sum, e) => sum + _hitungLabaBersihNota(e));
+
+    final cards = [
+      _buildKpiCard(
+        label: 'Total Omzet Bersih',
+        nilai: _formatRupiah(totalOmzet),
+        icon: Icons.payments_outlined,
+        accentColor: const Color(0xFF0F172A),
+        bgIcon: const Color(0xFFF1F5F9),
+      ),
+      _buildKpiCard(
+        label: 'Komponen Jasa',
+        nilai: _formatRupiah(totalJasa),
+        icon: Icons.handyman_outlined,
+        accentColor: const Color(0xFF0284C7),
+        bgIcon: const Color(0xFFE0F2FE),
+      ),
+      _buildKpiCard(
+        label: 'Komponen Barang',
+        nilai: _formatRupiah(totalBarang),
+        icon: Icons.inventory_2_outlined,
+        accentColor: const Color(0xFF4F46E5),
+        bgIcon: const Color(0xFFEEF2FF),
+      ),
+      _buildKpiCard(
+        label: 'Estimasi Laba Bersih',
+        nilai: _formatRupiah(totalLaba),
+        icon: Icons.trending_up_rounded,
+        accentColor: totalLaba >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
+        bgIcon: totalLaba >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+      ),
+    ];
+
+    if (isCompact) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(child: cards[0]),
+              const SizedBox(width: 10),
+              Expanded(child: cards[1]),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: cards[2]),
+              const SizedBox(width: 10),
+              Expanded(child: cards[3]),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Row(
+      children: [
+        Expanded(child: cards[0]),
+        const SizedBox(width: 14),
+        Expanded(child: cards[1]),
+        const SizedBox(width: 14),
+        Expanded(child: cards[2]),
+        const SizedBox(width: 14),
+        Expanded(child: cards[3]),
+      ],
+    );
+  }
+
+  Widget _buildKpiCard({
+    required String label,
+    required String nilai,
+    required IconData icon,
+    required Color accentColor,
+    required Color bgIcon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: bgIcon,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: accentColor),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    nilai,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Kartu Riwayat Nota khusus layar HP / sempit (< 960 px)
   Widget _buildMobileNotaCard(LaporanModel nota) {
+    final diskonNota = _hitungDiskonNota(nota);
+    final labaBersih = _hitungLabaBersihNota(nota);
+
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
@@ -465,72 +650,118 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: const Color(0xFFF1F5F9)),
                 ),
-                child: Row(
+                child: Column(
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Jasa', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              _formatRupiah(nota.komponenJasa),
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0284C7),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Jasa', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _formatRupiah(nota.komponenJasa),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0284C7),
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Barang', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _formatRupiah(nota.komponenBarang),
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF4F46E5),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text('Diskon', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              const SizedBox(height: 2),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  diskonNota > 0 ? '-${_formatRupiah(diskonNota)}' : 'Rp 0',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: diskonNota > 0 ? const Color(0xFFD97706) : const Color(0xFF94A3B8),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text('Barang', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              _formatRupiah(nota.komponenBarang),
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF4F46E5),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Divider(height: 1, color: Color(0xFFE2E8F0)),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          const Text('Total Bayar', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              _formatRupiah(nota.totalBayar),
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F172A),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Total Bayar', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              const SizedBox(height: 2),
+                              Text(
+                                _formatRupiah(nota.totalBayar),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text('Laba Bersih', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              const SizedBox(height: 2),
+                              Text(
+                                _formatRupiah(labaBersih),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: labaBersih >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -548,7 +779,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 840;
+        final isCompact = constraints.maxWidth < 960;
 
         final btnEksporExcel = SizedBox(
           height: 42,
@@ -656,7 +887,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
               if (isCompact)
                 const Expanded(
                   child: Text(
-                    'Hanya tampilkan transaksi dengan Jasa Custom / Catatan Potongan',
+                    'Hanya tampilkan transaksi dengan Jasa Custom / Diskon / Catatan',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -666,7 +897,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                 )
               else
                 const Text(
-                  'Hanya tampilkan transaksi dengan Jasa Custom / Catatan Potongan',
+                  'Hanya tampilkan transaksi dengan Jasa Custom / Diskon / Catatan',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -678,7 +909,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
         );
 
         // ============================================================
-        // MODE HP / LAYAR SEMPIT (< 840 px): Kartu Riwayat Nota
+        // MODE HP / LAYAR SEMPIT (< 960 px): Kartu Riwayat Nota
         // ============================================================
         if (isCompact) {
           return SingleChildScrollView(
@@ -706,6 +937,8 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   ],
                 ),
 
+                const SizedBox(height: 14),
+                _buildSummaryKpiSection(listTampil, isCompact: true),
                 const SizedBox(height: 14),
 
                 // Kartu Rekapitulasi & Ekspor Excel / PDF
@@ -834,9 +1067,9 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
         }
 
         // ============================================================
-        // MODE TABLET & DESKTOP (>= 840 px): Tabel 6 Kolom
+        // MODE TABLET & DESKTOP (>= 960 px): Tabel 8 Kolom Terperinci
         // ============================================================
-        final targetHeight = constraints.maxHeight > 660 ? constraints.maxHeight : 660.0;
+        final targetHeight = constraints.maxHeight > 720 ? constraints.maxHeight : 720.0;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(32, 26, 32, 28),
@@ -874,11 +1107,16 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   ],
                 ),
 
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
 
-                // 2. KARTU REKAPITULASI & TOMBOL EKSPOR EXCEL / PDF
+                // 2. KARTU RINGKASAN KPI (OMZET, JASA, BARANG, LABA BERSIH)
+                _buildSummaryKpiSection(listTampil, isCompact: false),
+
+                const SizedBox(height: 16),
+
+                // 3. KARTU REKAPITULASI & TOMBOL EKSPOR EXCEL / PDF
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -926,10 +1164,10 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 notifBanner,
 
-                // 3. KARTU TABEL DAFTAR TRANSAKSI TERCATAT
+                // 4. KARTU TABEL DAFTAR TRANSAKSI TERCATAT (8 KOLOM)
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
@@ -966,18 +1204,18 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                         ),
                         const Divider(height: 1, color: Color(0xFFE2E8F0)),
 
-                        // Header 6 Kolom Tabel
+                        // Header 8 Kolom Tabel
                         Container(
                           color: const Color(0xFFF8FAFC),
-                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
+                          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 20),
                           child: const Row(
                             children: [
                               Expanded(
-                                flex: 2,
+                                flex: 22,
                                 child: Text(
                                   'NO. NOTA &\nWAKTU',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.3,
                                     color: Color(0xFF64748B),
@@ -985,11 +1223,11 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                 ),
                               ),
                               Expanded(
-                                flex: 4,
+                                flex: 32,
                                 child: Text(
                                   'RINCIAN JASA/PRODUK',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.3,
                                     color: Color(0xFF64748B),
@@ -997,11 +1235,11 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                 ),
                               ),
                               Expanded(
-                                flex: 4,
+                                flex: 30,
                                 child: Text(
                                   'CATATAN KASIR',
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 0.3,
                                     color: Color(0xFF64748B),
@@ -1009,14 +1247,14 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                 ),
                               ),
                               Expanded(
-                                flex: 2,
+                                flex: 15,
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: Text(
                                     'KOMPONEN\nJASA',
                                     textAlign: TextAlign.right,
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.3,
                                       color: Color(0xFF64748B),
@@ -1025,14 +1263,14 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                 ),
                               ),
                               Expanded(
-                                flex: 2,
+                                flex: 16,
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: Text(
                                     'KOMPONEN\nBARANG',
                                     textAlign: TextAlign.right,
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.3,
                                       color: Color(0xFF64748B),
@@ -1041,14 +1279,46 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                 ),
                               ),
                               Expanded(
-                                flex: 2,
+                                flex: 15,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'DISKON /\nPOTONGAN',
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 16,
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: Text(
                                     'TOTAL\nBAYAR',
                                     textAlign: TextAlign.right,
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      letterSpacing: 0.3,
+                                      color: Color(0xFF64748B),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 16,
+                                child: Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'LABA\nBERSIH',
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 0.3,
                                       color: Color(0xFF64748B),
@@ -1082,7 +1352,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                           const SizedBox(height: 14),
                                           Text(
                                             _hanyaCustomAtauPotongan
-                                                ? 'Tidak Ada Transaksi dengan Jasa Custom / Catatan'
+                                                ? 'Tidak Ada Transaksi dengan Jasa Custom / Diskon / Catatan'
                                                 : 'Belum Ada Riwayat Nota Tercatat',
                                             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
                                           ),
@@ -1099,36 +1369,39 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                       separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF1F5F9)),
                                       itemBuilder: (context, index) {
                                         final nota = listTampil[index];
+                                        final diskonNota = _hitungDiskonNota(nota);
+                                        final labaBersih = _hitungLabaBersihNota(nota);
+
                                         return Material(
                                           color: Colors.white,
                                           child: InkWell(
                                             onTap: () => _bukaDetailNota(nota),
                                             hoverColor: const Color(0xFFF8FAFC),
                                             child: Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+                                              padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
                                               child: Row(
                                                 crossAxisAlignment: CrossAxisAlignment.center,
                                                 children: [
                                                   Expanded(
-                                                    flex: 2,
+                                                    flex: 22,
                                                     child: Padding(
-                                                      padding: const EdgeInsets.only(right: 10),
+                                                      padding: const EdgeInsets.only(right: 8),
                                                       child: Column(
                                                         crossAxisAlignment: CrossAxisAlignment.start,
                                                         children: [
                                                           Text(
                                                             nota.noNota,
                                                             style: const TextStyle(
-                                                              fontSize: 12.5,
+                                                              fontSize: 12,
                                                               fontWeight: FontWeight.bold,
                                                               color: Color(0xFF0F172A),
                                                             ),
                                                           ),
                                                           const SizedBox(height: 4),
                                                           Text(
-                                                            _formatJamWib(nota.tanggal),
+                                                            '${_formatJamWib(nota.tanggal)} • ${nota.metodeBayar}',
                                                             style: const TextStyle(
-                                                              fontSize: 11.5,
+                                                              fontSize: 11,
                                                               color: Color(0xFF94A3B8),
                                                             ),
                                                           ),
@@ -1137,13 +1410,13 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                     ),
                                                   ),
                                                   Expanded(
-                                                    flex: 4,
+                                                    flex: 32,
                                                     child: Padding(
-                                                      padding: const EdgeInsets.only(right: 14),
+                                                      padding: const EdgeInsets.only(right: 12),
                                                       child: Text(
                                                         nota.ringkasanItemText,
                                                         style: const TextStyle(
-                                                          fontSize: 13,
+                                                          fontSize: 12.5,
                                                           fontWeight: FontWeight.bold,
                                                           height: 1.35,
                                                           color: Color(0xFF0F172A),
@@ -1152,12 +1425,12 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                     ),
                                                   ),
                                                   Expanded(
-                                                    flex: 4,
+                                                    flex: 30,
                                                     child: Padding(
-                                                      padding: const EdgeInsets.only(right: 14),
+                                                      padding: const EdgeInsets.only(right: 12),
                                                       child: nota.catatan.trim().isNotEmpty
                                                           ? Container(
-                                                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                                               decoration: BoxDecoration(
                                                                 color: const Color(0xFFFFFBEB),
                                                                 borderRadius: BorderRadius.circular(10),
@@ -1170,16 +1443,16 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                                     padding: EdgeInsets.only(top: 1),
                                                                     child: Icon(
                                                                       Icons.edit_square,
-                                                                      size: 14,
+                                                                      size: 13,
                                                                       color: Color(0xFFD97706),
                                                                     ),
                                                                   ),
-                                                                  const SizedBox(width: 8),
+                                                                  const SizedBox(width: 6),
                                                                   Expanded(
                                                                     child: Text(
                                                                       nota.catatan,
                                                                       style: const TextStyle(
-                                                                        fontSize: 12,
+                                                                        fontSize: 11.5,
                                                                         height: 1.35,
                                                                         color: Color(0xFF78350F),
                                                                       ),
@@ -1191,7 +1464,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                           : const Text(
                                                               'Tidak ada catatan khusus',
                                                               style: TextStyle(
-                                                                fontSize: 12,
+                                                                fontSize: 11.5,
                                                                 fontStyle: FontStyle.italic,
                                                                 color: Color(0xFF94A3B8),
                                                               ),
@@ -1199,13 +1472,13 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                     ),
                                                   ),
                                                   Expanded(
-                                                    flex: 2,
+                                                    flex: 15,
                                                     child: Align(
                                                       alignment: Alignment.centerRight,
                                                       child: Text(
                                                         _formatRupiah(nota.komponenJasa),
                                                         style: const TextStyle(
-                                                          fontSize: 13,
+                                                          fontSize: 12.5,
                                                           fontWeight: FontWeight.bold,
                                                           color: Color(0xFF0284C7),
                                                         ),
@@ -1213,13 +1486,13 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                     ),
                                                   ),
                                                   Expanded(
-                                                    flex: 2,
+                                                    flex: 16,
                                                     child: Align(
                                                       alignment: Alignment.centerRight,
                                                       child: Text(
                                                         _formatRupiah(nota.komponenBarang),
                                                         style: const TextStyle(
-                                                          fontSize: 13,
+                                                          fontSize: 12.5,
                                                           fontWeight: FontWeight.bold,
                                                           color: Color(0xFF4F46E5),
                                                         ),
@@ -1227,15 +1500,47 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                     ),
                                                   ),
                                                   Expanded(
-                                                    flex: 2,
+                                                    flex: 15,
+                                                    child: Align(
+                                                      alignment: Alignment.centerRight,
+                                                      child: Text(
+                                                        diskonNota > 0 ? '-${_formatRupiah(diskonNota)}' : 'Rp 0',
+                                                        style: TextStyle(
+                                                          fontSize: 12.5,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: diskonNota > 0
+                                                              ? const Color(0xFFD97706)
+                                                              : const Color(0xFF94A3B8),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 16,
                                                     child: Align(
                                                       alignment: Alignment.centerRight,
                                                       child: Text(
                                                         _formatRupiah(nota.totalBayar),
                                                         style: const TextStyle(
-                                                          fontSize: 14,
+                                                          fontSize: 13,
                                                           fontWeight: FontWeight.bold,
                                                           color: Color(0xFF0F172A),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    flex: 16,
+                                                    child: Align(
+                                                      alignment: Alignment.centerRight,
+                                                      child: Text(
+                                                        _formatRupiah(labaBersih),
+                                                        style: TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.bold,
+                                                          color: labaBersih >= 0
+                                                              ? const Color(0xFF059669)
+                                                              : const Color(0xFFDC2626),
                                                         ),
                                                       ),
                                                     ),

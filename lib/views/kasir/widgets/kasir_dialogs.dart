@@ -1,9 +1,12 @@
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import '../../../controllers/diskon_controller.dart';
 import '../../../controllers/kasir_controller.dart';
+import '../../../models/diskon_model.dart';
 import '../../../models/laporan_model.dart';
 import '../../../models/toko_model.dart';
+import '../../../services/database_service.dart';
 import '../../../services/sheets_sync_service.dart';
 import '../../../services/struk_service.dart';
 import 'kasir_theme.dart';
@@ -44,8 +47,7 @@ class KasirDialogs {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(label,
-            style: TextStyle(
-                fontSize: fontSize, color: KasirTheme.textMuted)),
+            style: TextStyle(fontSize: fontSize, color: KasirTheme.textMuted)),
         Flexible(
           child: Text(
             val,
@@ -782,11 +784,21 @@ class KasirDialogs {
   }) async {
     if (keranjang.isEmpty) return;
 
+    // Muat voucher diskon aktif yang sedang berlaku pada jam/tanggal transaksi ini
+    List<DiskonModel> daftarVoucherAktif = [];
+    if (bolehBeriDiskon) {
+      final db = await DatabaseService.instance.database;
+      daftarVoucherAktif =
+          await DiskonController().ambilDiskonAktifUntukKasir(db);
+    }
+
+    if (!context.mounted) return;
+
     final pelangganCtrl = TextEditingController();
-    final potonganCtrl = TextEditingController(text: '0');
     final uangCtrl = TextEditingController(text: subtotalKeranjang.toString());
     final catatanCtrl = TextEditingController();
 
+    DiskonModel? voucherTerpilih;
     String metodeBayar = 'Tunai';
     String? errorBayar;
     bool sedangProses = false;
@@ -798,9 +810,8 @@ class KasirDialogs {
         return StatefulBuilder(
           builder: (ctx, setStateDialog) {
             final subtotal = subtotalKeranjang;
-            final potongan = bolehBeriDiskon
-                ? (int.tryParse(potonganCtrl.text.trim()) ?? 0)
-                    .clamp(0, subtotal)
+            final potongan = (bolehBeriDiskon && voucherTerpilih != null)
+                ? voucherTerpilih!.hitungPotongan(subtotal)
                 : 0;
             final totalTagihan = subtotal - potongan;
             final uangDiterima = int.tryParse(uangCtrl.text.trim()) ?? 0;
@@ -832,7 +843,7 @@ class KasirDialogs {
                 ],
               ),
               content: SizedBox(
-                width: 480,
+                width: 490,
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -858,122 +869,227 @@ class KasirDialogs {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: KasirTheme.iceBorder),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'TOTAL TAGIHAN',
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: KasirTheme.navyPrimary),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'TOTAL TAGIHAN',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: KasirTheme.navyPrimary),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '$totalQtyKeranjang item dalam keranjang',
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: KasirTheme.textMuted),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 2),
+                                ),
+                                Text(
+                                  KasirTheme.formatRupiah(totalTagihan),
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: KasirTheme.orangeAccent),
+                                ),
+                              ],
+                            ),
+                            if (potongan > 0) ...[
+                              const Divider(
+                                  height: 14, color: KasirTheme.iceBorder),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
                                   Text(
-                                    '$totalQtyKeranjang item dalam keranjang',
+                                    'Subtotal: ${KasirTheme.formatRupiah(subtotal)}',
                                     style: const TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 11.5,
                                         color: KasirTheme.textMuted),
+                                  ),
+                                  Text(
+                                    'Hemat -${KasirTheme.formatRupiah(potongan)}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: KasirTheme.checkoutGreen,
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                            Text(
-                              KasirTheme.formatRupiah(totalTagihan),
-                              style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: KasirTheme.orangeAccent),
-                            ),
+                            ],
                           ],
                         ),
                       ),
                       const SizedBox(height: 14),
-                      if (bolehBeriDiskon)
+                      const Text('Nama Pelanggan',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: pelangganCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'Pelanggan Umum',
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 11),
+                        ),
+                      ),
+                      if (bolehBeriDiskon && daftarVoucherAktif.isNotEmpty) ...[
+                        const SizedBox(height: 14),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              flex: 3,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('Nama Pelanggan',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600)),
-                                  const SizedBox(height: 6),
-                                  TextField(
-                                    controller: pelangganCtrl,
-                                    decoration: InputDecoration(
-                                      hintText: 'Pelanggan Umum',
-                                      border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10)),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 11),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            const Text(
+                              'Pilih Voucher / Promo Tersedia',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w600),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 2,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text('Potongan (Rp)',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600)),
-                                  const SizedBox(height: 6),
-                                  TextField(
-                                    controller: potonganCtrl,
-                                    keyboardType: TextInputType.number,
-                                    onChanged: (_) {
-                                      final potBaru = (int.tryParse(
-                                                  potonganCtrl.text.trim()) ??
-                                              0)
-                                          .clamp(0, subtotal);
-                                      final tagihanBaru = subtotal - potBaru;
-                                      if (metodeBayar != 'Tunai') {
-                                        uangCtrl.text = tagihanBaru.toString();
-                                      }
-                                      setStateDialog(() {});
-                                    },
-                                    decoration: InputDecoration(
-                                      prefixText: 'Rp ',
-                                      border: OutlineInputBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10)),
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 12, vertical: 11),
-                                    ),
+                            if (voucherTerpilih != null)
+                              InkWell(
+                                onTap: () {
+                                  setStateDialog(() {
+                                    voucherTerpilih = null;
+                                    if (metodeBayar != 'Tunai') {
+                                      uangCtrl.text = subtotal.toString();
+                                    }
+                                  });
+                                },
+                                child: const Text(
+                                  'Lepas Voucher',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFDC2626),
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
                           ],
-                        )
-                      else ...[
-                        const Text('Nama Pelanggan',
-                            style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w600)),
+                        ),
                         const SizedBox(height: 6),
-                        TextField(
-                          controller: pelangganCtrl,
-                          decoration: InputDecoration(
-                            hintText: 'Pelanggan Umum',
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 11),
+                        SizedBox(
+                          height: 94,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: daftarVoucherAktif.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, idx) {
+                              final v = daftarVoucherAktif[idx];
+                              final memenuhiSyarat = subtotal >= v.minBelanja;
+                              final dipilih = voucherTerpilih?.id == v.id;
+                              final estimasiPot = v.hitungPotongan(subtotal);
+
+                              return InkWell(
+                                onTap: !memenuhiSyarat
+                                    ? null
+                                    : () {
+                                        setStateDialog(() {
+                                          voucherTerpilih =
+                                              dipilih ? null : v;
+                                          final potBaru = voucherTerpilih
+                                                  ?.hitungPotongan(subtotal) ??
+                                              0;
+                                          if (metodeBayar != 'Tunai') {
+                                            uangCtrl.text =
+                                                (subtotal - potBaru).toString();
+                                          }
+                                        });
+                                      },
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  width: 195,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 9),
+                                  decoration: BoxDecoration(
+                                    color: !memenuhiSyarat
+                                        ? const Color(0xFFF1F5F9)
+                                        : (dipilih
+                                            ? KasirTheme.orangeSoft
+                                            : KasirTheme.iceBgLight),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: dipilih
+                                          ? KasirTheme.orangeAccent
+                                          : KasirTheme.iceBorder,
+                                      width: dipilih ? 1.6 : 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              v.kodeVoucher,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontFamily: 'monospace',
+                                                fontWeight: FontWeight.bold,
+                                                color: memenuhiSyarat
+                                                    ? KasirTheme.navyPrimary
+                                                    : const Color(0xFF94A3B8),
+                                              ),
+                                            ),
+                                          ),
+                                          if (dipilih)
+                                            const Icon(
+                                                Icons.check_circle_rounded,
+                                                size: 16,
+                                                color: KasirTheme.orangeAccent),
+                                        ],
+                                      ),
+                                      Text(
+                                        v.namaPromo,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: memenuhiSyarat
+                                              ? KasirTheme.textDark
+                                              : const Color(0xFF94A3B8),
+                                        ),
+                                      ),
+                                      Text(
+                                        memenuhiSyarat
+                                            ? 'Potongan ${KasirTheme.formatRupiah(estimasiPot)}'
+                                            : 'Min. ${KasirTheme.formatRupiah(v.minBelanja)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: memenuhiSyarat
+                                              ? KasirTheme.orangeAccent
+                                              : const Color(0xFF94A3B8),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -1170,9 +1286,12 @@ class KasirDialogs {
                               .tarikDataDariSheets(paksa: true);
 
                           String catatanFinal = catatanCtrl.text.trim();
-                          if (potongan > 0 && catatanFinal.isEmpty) {
-                            catatanFinal =
-                                'Potongan harga sebesar ${KasirTheme.formatRupiah(potongan)}';
+                          if (voucherTerpilih != null && potongan > 0) {
+                            final infoVoucher =
+                                'Voucher ${voucherTerpilih!.kodeVoucher} (${voucherTerpilih!.namaPromo}): -${KasirTheme.formatRupiah(potongan)}';
+                            catatanFinal = catatanFinal.isEmpty
+                                ? infoVoucher
+                                : '$catatanFinal • $infoVoucher';
                           }
 
                           final notaSelesai =
@@ -1228,6 +1347,8 @@ class KasirDialogs {
     final namaUsaha = profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = profilToko?.alamat ?? '';
     final telpUsaha = profilToko?.telepon ?? '';
+    final subtotalAsli = nota.items.fold<int>(0, (sum, i) => sum + i.subtotal);
+    final potongan = (subtotalAsli - nota.totalBayar).clamp(0, subtotalAsli);
 
     await showDialog(
       context: context,
@@ -1321,7 +1442,47 @@ class KasirDialogs {
                           ),
                         ),
                       ),
+                      if (nota.catatan.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: KasirTheme.orangeSoft,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: KasirTheme.orangeBorder),
+                          ),
+                          child: Text(
+                            'Catatan: ${nota.catatan}',
+                            style: const TextStyle(
+                                fontSize: 11.5, color: Color(0xFF9A3412)),
+                          ),
+                        ),
+                      ],
                       const Divider(height: 20),
+                      if (potongan > 0) ...[
+                        _barisStruk(
+                            'Subtotal', KasirTheme.formatRupiah(subtotalAsli)),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Diskon / Potongan',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFFDC2626)),
+                            ),
+                            Text(
+                              '- ${KasirTheme.formatRupiah(potongan)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -1669,8 +1830,8 @@ class KasirDialogs {
                                                 borderRadius:
                                                     BorderRadius.circular(6),
                                                 border: Border.all(
-                                                    color: KasirTheme
-                                                        .iceBorder),
+                                                    color:
+                                                        KasirTheme.iceBorder),
                                               ),
                                               child: Text(
                                                 nota.metodeBayar,
@@ -1725,6 +1886,8 @@ class KasirDialogs {
     final namaUsaha = profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = profilToko?.alamat ?? '';
     final telpUsaha = profilToko?.telepon ?? '';
+    final subtotalAsli = nota.items.fold<int>(0, (sum, i) => sum + i.subtotal);
+    final potongan = (subtotalAsli - nota.totalBayar).clamp(0, subtotalAsli);
 
     await showDialog(
       context: context,
@@ -1835,6 +1998,30 @@ class KasirDialogs {
                         ),
                       ],
                       const Divider(height: 20),
+                      if (potongan > 0) ...[
+                        _barisStruk(
+                            'Subtotal', KasirTheme.formatRupiah(subtotalAsli)),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Diskon / Potongan',
+                              style: TextStyle(
+                                  fontSize: 12, color: Color(0xFFDC2626)),
+                            ),
+                            Text(
+                              '- ${KasirTheme.formatRupiah(potongan)}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                       _barisStruk(
                           'Total Bayar', KasirTheme.formatRupiah(nota.totalBayar),
                           isBold: true, fontSize: 13.5),

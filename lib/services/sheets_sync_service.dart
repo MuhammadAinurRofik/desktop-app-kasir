@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../controllers/diskon_controller.dart';
+import '../models/diskon_model.dart';
 import '../models/jasa_model.dart';
 import '../models/laporan_model.dart';
 import '../models/role_model.dart';
@@ -21,9 +23,26 @@ class SheetsSyncService {
   Timer? _timerTransaksi;
   Timer? _timerAkun;
   Timer? _timerRole;
+  Timer? _timerDiskon;
 
   bool _sedangTarikData = false;
   DateTime? _terakhirTarikSukses;
+
+  static const List<String> _headersTransaksi = [
+    'No Nota',
+    'Waktu Transaksi',
+    'Kasir',
+    'Pelanggan',
+    'Metode Bayar',
+    'Rincian Jasa & Barang',
+    'Catatan / Voucher',
+    'Komponen Jasa (Rp)',
+    'Komponen Barang (Rp)',
+    'Diskon (Rp)',
+    'Total Bayar (Rp)',
+    'Total Modal (Rp)',
+    'Laba Bersih (Rp)',
+  ];
 
   bool get isConfigured =>
       webhookUrl.trim().isNotEmpty &&
@@ -73,6 +92,14 @@ class SheetsSyncService {
     _timerRole?.cancel();
     _timerRole = Timer(const Duration(milliseconds: 1200), () {
       sinkronkanRoleSaja();
+    });
+  }
+
+  void jadwalkanSyncDiskon() {
+    if (_sedangTarikData) return;
+    _timerDiskon?.cancel();
+    _timerDiskon = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanDiskonSaja();
     });
   }
 
@@ -318,24 +345,97 @@ class SheetsSyncService {
           final tanggal =
               DateTime.tryParse(row[1].toString()) ?? DateTime.now();
           final namaKasir = row[2].toString();
-          final metodeBayar = row[3].toString();
-          final rincianStr = row[4].toString();
-          final totalOmzet = int.tryParse(row[5].toString()) ?? 0;
-          final labaBersih = int.tryParse(row[6].toString()) ?? 0;
-          final totalModal = (totalOmzet - labaBersih).clamp(0, totalOmzet);
 
-          final notaBaru = LaporanModel(
-            noNota: noNota,
-            tanggal: tanggal,
-            namaKasir: namaKasir,
-            namaPelanggan: 'Pelanggan Umum',
-            metodeBayar: metodeBayar,
-            catatan: '',
-            totalBayar: totalOmzet,
-            totalModal: totalModal,
-            uangDiterima: totalOmzet,
-            kembalian: 0,
-            items: [
+          // Format 13 kolom berurutan (aplikasi):
+          // [0]No Nota, [1]Waktu, [2]Kasir, [3]Pelanggan, [4]Metode Bayar,
+          // [5]Rincian Item, [6]Catatan/Voucher, [7]Jasa, [8]Barang,
+          // [9]Diskon, [10]Total Bayar, [11]Total Modal, [12]Laba Bersih
+          final isFormatTerurut = row.length >= 13 &&
+              int.tryParse(row[5].toString()) == null;
+
+          final String pelangganCloud;
+          final String metodeBayar;
+          final String rincianStr;
+          final String catatanCloud;
+          final int komponenJasaCloud;
+          final int komponenBarangCloud;
+          final int diskonCloud;
+          final int totalOmzet;
+          final int totalModal;
+
+          if (isFormatTerurut) {
+            pelangganCloud = row[3].toString().trim();
+            metodeBayar = row[4].toString();
+            rincianStr = row[5].toString();
+            catatanCloud = row[6].toString().trim();
+            komponenJasaCloud = int.tryParse(row[7].toString()) ?? 0;
+            komponenBarangCloud = int.tryParse(row[8].toString()) ?? 0;
+            diskonCloud = int.tryParse(row[9].toString()) ?? 0;
+            totalOmzet = int.tryParse(row[10].toString()) ?? 0;
+            final modalRaw = int.tryParse(row[11].toString()) ?? 0;
+            final labaRaw = int.tryParse(row[12].toString()) ?? 0;
+            final subtotalAsli =
+                totalOmzet + (diskonCloud > 0 ? diskonCloud : 0);
+            totalModal = modalRaw > 0
+                ? modalRaw
+                : (totalOmzet - labaRaw).clamp(0, subtotalAsli);
+          } else {
+            // Fallback kompatibilitas baris lama
+            pelangganCloud = 'Pelanggan Umum';
+            metodeBayar = row[3].toString();
+            rincianStr = row[4].toString();
+            totalOmzet = int.tryParse(row[5].toString()) ?? 0;
+            final labaBersih = int.tryParse(row[6].toString()) ?? 0;
+            komponenJasaCloud = 0;
+            komponenBarangCloud = 0;
+            diskonCloud =
+                row.length >= 8 ? (int.tryParse(row[7].toString()) ?? 0) : 0;
+            catatanCloud =
+                row.length >= 9 ? row[8].toString().trim() : '';
+            final subtotalAsli =
+                totalOmzet + (diskonCloud > 0 ? diskonCloud : 0);
+            totalModal = (totalOmzet - labaBersih).clamp(0, subtotalAsli);
+          }
+
+          final subtotalAsli = totalOmzet + (diskonCloud > 0 ? diskonCloud : 0);
+          final List<DetailLaporanModel> detailItems = [];
+
+          if (isFormatTerurut &&
+              (komponenJasaCloud > 0 || komponenBarangCloud > 0)) {
+            if (komponenJasaCloud > 0) {
+              detailItems.add(
+                DetailLaporanModel(
+                  tipeItem: 'jasa',
+                  kodeItem: 'CLOUD-JASA',
+                  namaItem: komponenBarangCloud == 0 && rincianStr.isNotEmpty
+                      ? rincianStr
+                      : 'Layanan Jasa ($rincianStr)',
+                  qty: 1,
+                  satuan: 'paket',
+                  hargaModal: 0,
+                  hargaJual: komponenJasaCloud,
+                  hargaFleksibel: false,
+                ),
+              );
+            }
+            if (komponenBarangCloud > 0) {
+              detailItems.add(
+                DetailLaporanModel(
+                  tipeItem: 'produk',
+                  kodeItem: 'CLOUD-BRG',
+                  namaItem: komponenJasaCloud == 0 && rincianStr.isNotEmpty
+                      ? rincianStr
+                      : 'Produk Barang ($rincianStr)',
+                  qty: 1,
+                  satuan: 'paket',
+                  hargaModal: totalModal,
+                  hargaJual: komponenBarangCloud,
+                  hargaFleksibel: false,
+                ),
+              );
+            }
+          } else {
+            detailItems.add(
               DetailLaporanModel(
                 tipeItem: 'produk',
                 kodeItem: 'CLOUD',
@@ -343,10 +443,25 @@ class SheetsSyncService {
                 qty: 1,
                 satuan: 'paket',
                 hargaModal: totalModal,
-                hargaJual: totalOmzet,
+                hargaJual: subtotalAsli,
                 hargaFleksibel: false,
               ),
-            ],
+            );
+          }
+
+          final notaBaru = LaporanModel(
+            noNota: noNota,
+            tanggal: tanggal,
+            namaKasir: namaKasir,
+            namaPelanggan:
+                pelangganCloud.isEmpty ? 'Pelanggan Umum' : pelangganCloud,
+            metodeBayar: metodeBayar,
+            catatan: catatanCloud == '-' ? '' : catatanCloud,
+            totalBayar: totalOmzet,
+            totalModal: totalModal,
+            uangDiterima: totalOmzet,
+            kembalian: 0,
+            items: detailItems,
           );
 
           await db.insertLaporanDariCloud(notaBaru);
@@ -449,7 +564,6 @@ class SheetsSyncService {
           );
         }
 
-        // Hapus role custom lokal yang sudah dihapus dari Google Sheets
         if (roleCloudLower.isNotEmpty) {
           final lokalRoles = await db.getAllRoles();
           for (final r in lokalRoles) {
@@ -492,13 +606,63 @@ class SheetsSyncService {
           );
         }
 
-        // Hapus akun lokal yang sudah dihapus dari spreadsheet (hanya jika minimal ada 1 admin di cloud)
         if (adaAdminDiCloud && usernameCloud.isNotEmpty) {
           final lokalUsers = await db.getAllUsers();
           for (final u in lokalUsers) {
             if (!usernameCloud.contains(u.username.trim().toLowerCase())) {
               await db.deleteUserByUsername(u.username);
             }
+          }
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // G. Sinkronkan Data Diskon & Voucher dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      if (decoded.containsKey('diskon') && decoded['diskon'] is List) {
+        final List<dynamic> cloudDiskon = decoded['diskon'];
+        final sqfliteDb = await db.database;
+        final diskonCtrl = DiskonController();
+        await diskonCtrl.pastikanTabelAda(sqfliteDb);
+
+        final Set<String> idDiskonCloud = {};
+        for (final row in cloudDiskon) {
+          if (row is! List || row.length < 10) continue;
+          final id = row[0].toString().trim();
+          if (id.isEmpty) continue;
+          idDiskonCloud.add(id);
+
+          final aktifStr = row[9].toString().trim().toLowerCase();
+          final itemDiskon = DiskonModel(
+            id: id,
+            kodeVoucher: row[1].toString().trim(),
+            namaPromo: row[2].toString().trim(),
+            tipePotongan: row[3].toString().trim(),
+            nilaiPotongan: int.tryParse(row[4].toString()) ?? 0,
+            minBelanja: int.tryParse(row[5].toString()) ?? 0,
+            maksPotongan: int.tryParse(row[6].toString()) ?? 0,
+            tanggalMulai:
+                DateTime.tryParse(row[7].toString()) ?? DateTime.now(),
+            tanggalSelesai:
+                DateTime.tryParse(row[8].toString()) ?? DateTime.now(),
+            aktif: aktifStr == '1' || aktifStr == 'true' || aktifStr == 'ya',
+          );
+
+          await diskonCtrl.simpanDiskon(
+            sqfliteDb,
+            itemDiskon,
+            syncKeCloud: false,
+          );
+        }
+
+        final lokalDiskon = await diskonCtrl.ambilSemuaDiskon(sqfliteDb);
+        for (final d in lokalDiskon) {
+          if (!idDiskonCloud.contains(d.id)) {
+            await sqfliteDb.delete(
+              'diskon_voucher',
+              where: 'id = ?',
+              whereArgs: [d.id],
+            );
           }
         }
       }
@@ -579,7 +743,7 @@ class SheetsSyncService {
           u.nama,
           u.username.trim().toLowerCase(),
           DatabaseService.hashPassword(u.password),
-          u.roleRaw, // Menyimpan nama role dinamis (admin, kasir, atau role custom)
+          u.roleRaw,
           DateTime.now().toIso8601String(),
         ];
       }).toList();
@@ -820,15 +984,28 @@ class SheetsSyncService {
         final ringkasanItem = lap.items
             .map((i) => '${i.namaItem} (${i.qty} ${i.satuan})')
             .join(', ');
+        final jasa = lap.komponenJasa;
+        final barang = lap.komponenBarang;
+        final subtotalAsli = jasa + barang;
+        final potongan =
+            (subtotalAsli - lap.totalBayar).clamp(0, subtotalAsli);
         final labaBersih = lap.totalBayar - lap.totalModal;
 
         return [
           lap.noNota,
           lap.tanggal.toIso8601String(),
           lap.namaKasir,
+          lap.namaPelanggan.trim().isEmpty
+              ? 'Pelanggan Umum'
+              : lap.namaPelanggan.trim(),
           lap.metodeBayar,
           ringkasanItem,
+          lap.catatan.trim().isEmpty ? '-' : lap.catatan.trim(),
+          jasa,
+          barang,
+          potongan,
           lap.totalBayar,
+          lap.totalModal,
           labaBersih,
         ];
       }).toList();
@@ -841,15 +1018,7 @@ class SheetsSyncService {
               'tipe': 'Transaksi',
               'mode': 'replace',
               'allow_empty': allowEmpty,
-              'headers': [
-                'No Nota',
-                'Waktu Transaksi',
-                'Kasir',
-                'Metode Bayar',
-                'Rincian Item',
-                'Total Omzet (Rp)',
-                'Laba Bersih (Rp)'
-              ],
+              'headers': _headersTransaksi,
               'rows': transaksiRows,
             }),
           )
@@ -861,6 +1030,65 @@ class SheetsSyncService {
       return null;
     } catch (_) {
       return 'Koneksi internet terputus atau URL tidak valid.';
+    }
+  }
+
+  Future<String?> sinkronkanDiskonSaja({bool allowEmpty = true}) async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final sqfliteDb = await DatabaseService.instance.database;
+      final daftarDiskon = await DiskonController().ambilSemuaDiskon(sqfliteDb);
+
+      final diskonRows = daftarDiskon.map((d) {
+        return [
+          d.id,
+          d.kodeVoucher,
+          d.namaPromo,
+          d.tipePotongan,
+          d.nilaiPotongan,
+          d.minBelanja,
+          d.maksPotongan,
+          d.tanggalMulai.toIso8601String(),
+          d.tanggalSelesai.toIso8601String(),
+          d.aktif ? 1 : 0,
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Diskon',
+              'mode': 'replace',
+              'allow_empty': allowEmpty,
+              'headers': [
+                'ID',
+                'Kode Voucher',
+                'Nama Promo',
+                'Tipe Potongan',
+                'Nilai Potongan',
+                'Min Belanja',
+                'Maks Potongan',
+                'Tanggal Mulai',
+                'Tanggal Selesai',
+                'Aktif',
+              ],
+              'rows': diskonRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Diskon (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Diskon.';
     }
   }
 
@@ -880,6 +1108,7 @@ class SheetsSyncService {
     await sinkronkanProfilUsaha();
     await sinkronkanRoleSaja();
     await sinkronkanAkunSaja();
+    await sinkronkanDiskonSaja();
     return null;
   }
 
@@ -891,6 +1120,12 @@ class SheetsSyncService {
     required String ringkasanItem,
     required int totalBelanja,
     required int totalLaba,
+    int komponenJasa = 0,
+    int komponenBarang = 0,
+    int diskon = 0,
+    int totalModal = 0,
+    String namaPelanggan = 'Pelanggan Umum',
+    String catatan = '',
   }) async {
     if (!await _pastikanUrlSiap()) return false;
 
@@ -902,23 +1137,23 @@ class SheetsSyncService {
             body: jsonEncode({
               'tipe': 'Transaksi',
               'mode': 'append',
-              'headers': [
-                'No Nota',
-                'Waktu Transaksi',
-                'Kasir',
-                'Metode Bayar',
-                'Rincian Item',
-                'Total Omzet (Rp)',
-                'Laba Bersih (Rp)'
-              ],
+              'headers': _headersTransaksi,
               'rows': [
                 [
                   noNota,
                   tanggal,
                   namaKasir,
+                  namaPelanggan.trim().isEmpty
+                      ? 'Pelanggan Umum'
+                      : namaPelanggan.trim(),
                   metodeBayar,
                   ringkasanItem,
+                  catatan.trim().isEmpty ? '-' : catatan.trim(),
+                  komponenJasa,
+                  komponenBarang,
+                  diskon,
                   totalBelanja,
+                  totalModal,
                   totalLaba,
                 ]
               ],

@@ -6,6 +6,7 @@ import '../views/admin/dashboard.dart';
 import '../views/admin/stok.dart';
 import '../views/admin/jasa.dart';
 import '../views/admin/laporan.dart';
+import '../views/admin/diskon.dart';
 import '../views/admin/usaha_akun.dart';
 
 class AdminLayoutView extends StatefulWidget {
@@ -32,6 +33,7 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
     'Stok Barang',
     'Katalog Jasa',
     'Laporan Keuangan',
+    'Diskon & Voucher',
     'Usaha & Akun',
   ];
 
@@ -49,9 +51,10 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
       return 1;
     }
     if (u.punyaAkses(AppPermissions.lihatLaporan)) return 3;
+    if (u.punyaAkses(AppPermissions.kelolaDiskon)) return 4;
     if (u.punyaAkses(AppPermissions.kelolaPengguna) ||
         u.punyaAkses(AppPermissions.pengaturanToko)) {
-      return 4;
+      return 5;
     }
     return 0;
   }
@@ -67,6 +70,8 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
       case 3:
         return const AdminLaporanView();
       case 4:
+        return const AdminDiskonView();
+      case 5:
         return AdminUsahaAkunView(
           currentUser: widget.user,
           onProfilTersimpan: () {
@@ -82,6 +87,11 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
 
   @override
   Widget build(BuildContext context) {
+    final safeIndex =
+        (_selectedIndex >= 0 && _selectedIndex < _judulHalaman.length)
+            ? _selectedIndex
+            : 0;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isMobileOrPortrait = constraints.maxWidth < 850;
@@ -94,7 +104,7 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
               foregroundColor: Colors.white,
               elevation: 0,
               title: Text(
-                _judulHalaman[_selectedIndex],
+                _judulHalaman[safeIndex],
                 style: const TextStyle(
                   fontSize: 16.5,
                   fontWeight: FontWeight.bold,
