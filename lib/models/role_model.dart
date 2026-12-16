@@ -8,9 +8,10 @@ class AppPermissions {
   static const String lihatRiwayatKasir = 'lihat_riwayat_kasir';
   static const String beriDiskon = 'beri_diskon';
 
-  // 2. Grup Stok Barang, Layanan Jasa & Promo Voucher
+  // 2. Grup Stok Barang, Pembelian, Layanan Jasa & Promo Voucher
   static const String lihatStok = 'lihat_stok';
   static const String kelolaStok = 'kelola_stok';
+  static const String kelolaPembelian = 'kelola_pembelian';
   static const String lihatHargaModal = 'lihat_harga_modal';
   static const String kelolaDiskon = 'kelola_diskon';
 
@@ -31,6 +32,7 @@ class AppPermissions {
     beriDiskon,
     lihatStok,
     kelolaStok,
+    kelolaPembelian,
     lihatHargaModal,
     kelolaDiskon,
     lihatDashboard,
@@ -53,6 +55,7 @@ class AppPermissions {
     lihatDashboard,
     lihatStok,
     kelolaStok,
+    kelolaPembelian,
   ];
 
   /// Struktur grup untuk merender pilihan checklist di halaman Pengaturan Role
@@ -83,9 +86,9 @@ class AppPermissions {
       ],
     ),
     PermissionGroup(
-      judulGrup: 'Inventaris Stok, Jasa & Promo Voucher',
+      judulGrup: 'Inventaris Stok, Pembelian, Jasa & Voucher',
       deskripsiGrup:
-          'Akses katalog barang, layanan jasa, harga modal, serta pengaturan promo voucher',
+          'Akses katalog barang, kulakan/supplier, layanan jasa, harga modal, serta promo voucher',
       items: [
         PermissionItem(
           kode: lihatStok,
@@ -98,6 +101,12 @@ class AppPermissions {
           nama: 'Tambah, Edit & Hapus Stok / Jasa',
           keterangan:
               'Mengubah data barang, menambah stok masuk, dan mengatur layanan jasa',
+        ),
+        PermissionItem(
+          kode: kelolaPembelian,
+          nama: 'Pembelian Stok (Kulakan) & Data Supplier',
+          keterangan:
+              'Mencatat belanja barang dagang maupun bahan baku dapur serta mengelola daftar supplier',
         ),
         PermissionItem(
           kode: lihatHargaModal,

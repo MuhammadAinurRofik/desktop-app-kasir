@@ -5,10 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 import '../controllers/diskon_controller.dart';
+import '../controllers/pembelian_controller.dart';
 import '../controllers/pengeluaran_controller.dart';
 import '../models/diskon_model.dart';
 import '../models/jasa_model.dart';
 import '../models/laporan_model.dart';
+import '../models/pembelian_model.dart';
 import '../models/pengeluaran_model.dart';
 import '../models/role_model.dart';
 import '../models/stok_model.dart';
@@ -28,6 +30,8 @@ class SheetsSyncService {
   Timer? _timerRole;
   Timer? _timerDiskon;
   Timer? _timerPengeluaran;
+  Timer? _timerSupplier;
+  Timer? _timerPembelian;
 
   bool _sedangTarikData = false;
   DateTime? _terakhirTarikSukses;
@@ -58,6 +62,25 @@ class SheetsSyncService {
     'Nama Produk',
     'Qty Terbuang',
     'Nominal Biaya / Kerugian (Rp)',
+    'Dicatat Oleh',
+  ];
+
+  static const List<String> _headersSupplier = [
+    'ID Supplier',
+    'Nama Supplier',
+    'Telepon / WA',
+    'Alamat',
+    'Kategori Pemasok',
+  ];
+
+  static const List<String> _headersPembelian = [
+    'No PO / Nota',
+    'Waktu Belanja',
+    'Supplier',
+    'Metode Bayar',
+    'Rincian Barang / Bahan',
+    'Total Belanja Modal (Rp)',
+    'Catatan',
     'Dicatat Oleh',
   ];
 
@@ -125,6 +148,22 @@ class SheetsSyncService {
     _timerPengeluaran?.cancel();
     _timerPengeluaran = Timer(const Duration(milliseconds: 1200), () {
       sinkronkanPengeluaranSaja();
+    });
+  }
+
+  void jadwalkanSyncSupplier() {
+    if (_sedangTarikData) return;
+    _timerSupplier?.cancel();
+    _timerSupplier = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanSupplierSaja();
+    });
+  }
+
+  void jadwalkanSyncPembelian() {
+    if (_sedangTarikData) return;
+    _timerPembelian?.cancel();
+    _timerPembelian = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanPembelianSaja();
     });
   }
 
@@ -738,6 +777,127 @@ class SheetsSyncService {
         }
       }
 
+      // ---------------------------------------------------------------------
+      // I. Sinkronkan Data Supplier dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      if (decoded.containsKey('supplier') && decoded['supplier'] is List) {
+        final List<dynamic> cloudSupplier = decoded['supplier'];
+        final sqfliteDb = await db.database;
+        final pembelianCtrl = PembelianController();
+        await pembelianCtrl.pastikanTabelAda(sqfliteDb);
+
+        final Set<String> idSupplierCloud = {};
+        for (final row in cloudSupplier) {
+          if (row is! List || row.length < 2) continue;
+          final id = row[0].toString().trim();
+          final nama = row[1].toString().trim();
+          if (id.isEmpty || nama.isEmpty) continue;
+          idSupplierCloud.add(id);
+
+          final telp = row.length >= 3 ? row[2].toString().trim() : '';
+          final alamat = row.length >= 4 ? row[3].toString().trim() : '';
+          final kat = row.length >= 5 ? row[4].toString().trim() : 'Umum';
+
+          await pembelianCtrl.simpanSupplier(
+            SupplierModel(
+              id: id,
+              nama: nama,
+              telepon: telp == '-' ? '' : telp,
+              alamat: alamat == '-' ? '' : alamat,
+              kategoriPemasok: kat.isEmpty ? 'Umum' : kat,
+            ),
+            syncKeCloud: false,
+          );
+        }
+
+        final lokalSupplier = await pembelianCtrl.ambilSemuaSupplier();
+        for (final s in lokalSupplier) {
+          if (!idSupplierCloud.contains(s.id)) {
+            await sqfliteDb.delete(
+              'supplier',
+              where: 'id = ?',
+              whereArgs: [s.id],
+            );
+          }
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // J. Sinkronkan Data Pembelian Stok & Bahan Baku dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      if (decoded.containsKey('pembelian') && decoded['pembelian'] is List) {
+        final List<dynamic> cloudPembelian = decoded['pembelian'];
+        final sqfliteDb = await db.database;
+        final pembelianCtrl = PembelianController();
+        await pembelianCtrl.pastikanTabelAda(sqfliteDb);
+
+        final lokalPembelian = await pembelianCtrl.ambilSemuaPembelian();
+        final setIdLokal = lokalPembelian.map((p) => p.id.trim()).toSet();
+        final Set<String> setIdCloud = {};
+
+        for (final row in cloudPembelian) {
+          if (row is! List || row.length < 6) continue;
+          final id = row[0].toString().trim();
+          if (id.isEmpty) continue;
+          setIdCloud.add(id);
+
+          if (setIdLokal.contains(id)) continue;
+
+          final tgl = DateTime.tryParse(row[1].toString()) ?? DateTime.now();
+          final supplierNama = row[2].toString().trim();
+          final metode = row[3].toString().trim();
+          final rincianStr = row[4].toString().trim();
+          final total = int.tryParse(row[5].toString()) ?? 0;
+          final catatan = row.length >= 7 ? row[6].toString().trim() : '';
+          final pencatat = row.length >= 8 ? row[7].toString().trim() : 'Admin';
+
+          await sqfliteDb.insert(
+            'pembelian_stok',
+            PembelianModel(
+              id: id,
+              tanggal: tgl,
+              namaSupplier: supplierNama.isEmpty
+                  ? 'Belanja Umum / Pasar'
+                  : supplierNama,
+              metodeBayar: metode.isEmpty ? 'Tunai' : metode,
+              catatan: catatan == '-' ? '' : catatan,
+              totalBelanja: total,
+              dicatatOleh: pencatat.isEmpty ? 'Admin' : pencatat,
+            ).toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+
+          await sqfliteDb.insert(
+            'detail_pembelian_stok',
+            DetailPembelianModel(
+              pembelianId: id,
+              tipeItem: 'bahan_baku',
+              kodeItem: 'CLOUD-PO',
+              namaItem:
+                  rincianStr.isEmpty ? 'Belanja Stok & Bahan' : rincianStr,
+              satuan: 'paket',
+              qty: 1,
+              hargaBeliSatuan: total,
+            ).toMap(),
+          );
+        }
+
+        for (final lokal in lokalPembelian) {
+          if (!setIdCloud.contains(lokal.id.trim())) {
+            await sqfliteDb.delete(
+              'detail_pembelian_stok',
+              where: 'pembelian_id = ?',
+              whereArgs: [lokal.id],
+            );
+            await sqfliteDb.delete(
+              'pembelian_stok',
+              where: 'id = ?',
+              whereArgs: [lokal.id],
+            );
+          }
+        }
+      }
+
       _terakhirTarikSukses = DateTime.now();
       return null;
     } catch (_) {
@@ -1211,6 +1371,95 @@ class SheetsSyncService {
     }
   }
 
+  Future<String?> sinkronkanSupplierSaja({bool allowEmpty = true}) async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final daftarSupplier =
+          await PembelianController().ambilSemuaSupplier();
+
+      final supplierRows = daftarSupplier.map((s) {
+        return [
+          s.id,
+          s.nama,
+          s.telepon.trim().isEmpty ? '-' : s.telepon.trim(),
+          s.alamat.trim().isEmpty ? '-' : s.alamat.trim(),
+          s.kategoriPemasok.trim().isEmpty ? 'Umum' : s.kategoriPemasok.trim(),
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Supplier',
+              'mode': 'replace',
+              'allow_empty': allowEmpty,
+              'headers': _headersSupplier,
+              'rows': supplierRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Supplier (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Supplier.';
+    }
+  }
+
+  Future<String?> sinkronkanPembelianSaja({bool allowEmpty = true}) async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final daftarPembelian =
+          await PembelianController().ambilSemuaPembelian();
+
+      final pembelianRows = daftarPembelian.map((p) {
+        return [
+          p.id,
+          p.tanggal.toIso8601String(),
+          p.namaSupplier,
+          p.metodeBayar,
+          p.ringkasanItemText,
+          p.totalBelanja,
+          p.catatan.trim().isEmpty ? '-' : p.catatan.trim(),
+          p.dicatatOleh,
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Pembelian',
+              'mode': 'replace',
+              'allow_empty': allowEmpty,
+              'headers': _headersPembelian,
+              'rows': pembelianRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Pembelian (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Pembelian.';
+    }
+  }
+
   /// Sinkronisasi manual dari tombol di halaman Usaha & Akun
   Future<String?> sinkronkanMasterData() async {
     if (!await _pastikanUrlSiap()) {
@@ -1229,6 +1478,8 @@ class SheetsSyncService {
     await sinkronkanAkunSaja();
     await sinkronkanDiskonSaja();
     await sinkronkanPengeluaranSaja();
+    await sinkronkanSupplierSaja();
+    await sinkronkanPembelianSaja();
     return null;
   }
 

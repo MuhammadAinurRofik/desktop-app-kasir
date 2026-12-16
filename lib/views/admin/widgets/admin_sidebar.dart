@@ -153,6 +153,8 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final bolehBeranda = user.punyaAkses(AppPermissions.lihatDashboard);
     final bolehStok = user.punyaAkses(AppPermissions.lihatStok) ||
         user.punyaAkses(AppPermissions.kelolaStok);
+    final bolehPembelian = user.punyaAkses(AppPermissions.kelolaPembelian) ||
+        user.punyaAkses(AppPermissions.kelolaStok);
     final bolehJasa = user.punyaAkses(AppPermissions.lihatStok) ||
         user.punyaAkses(AppPermissions.kelolaStok);
     final bolehLaporan = user.punyaAkses(AppPermissions.lihatLaporan);
@@ -164,6 +166,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
 
     final adaMenuUtama = bolehBeranda ||
         bolehStok ||
+        bolehPembelian ||
         bolehJasa ||
         bolehLaporan ||
         bolehPengeluaran ||
@@ -256,6 +259,12 @@ class _AdminSidebarState extends State<AdminSidebar> {
                       index: 1,
                       icon: Icons.inventory_2_rounded,
                       label: 'Stok Barang',
+                    ),
+                  if (bolehPembelian)
+                    _buildMenuItem(
+                      index: 7,
+                      icon: Icons.add_shopping_cart_rounded,
+                      label: 'Pembelian & Supplier',
                     ),
                   if (bolehJasa)
                     _buildMenuItem(
