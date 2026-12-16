@@ -156,6 +156,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
     final bolehJasa = user.punyaAkses(AppPermissions.lihatStok) ||
         user.punyaAkses(AppPermissions.kelolaStok);
     final bolehLaporan = user.punyaAkses(AppPermissions.lihatLaporan);
+    final bolehPengeluaran = user.punyaAkses(AppPermissions.kelolaPengeluaran);
     final bolehDiskon = user.punyaAkses(AppPermissions.kelolaDiskon);
     final bolehPengaturan = user.punyaAkses(AppPermissions.kelolaPengguna) ||
         user.punyaAkses(AppPermissions.pengaturanToko);
@@ -165,6 +166,7 @@ class _AdminSidebarState extends State<AdminSidebar> {
         bolehStok ||
         bolehJasa ||
         bolehLaporan ||
+        bolehPengeluaran ||
         bolehDiskon ||
         bolehKasir;
 
@@ -266,6 +268,12 @@ class _AdminSidebarState extends State<AdminSidebar> {
                       index: 3,
                       icon: Icons.receipt_long_rounded,
                       label: 'Laporan',
+                    ),
+                  if (bolehPengeluaran)
+                    _buildMenuItem(
+                      index: 6,
+                      icon: Icons.account_balance_wallet_rounded,
+                      label: 'Pengeluaran & Stok Keluar',
                     ),
                   if (bolehDiskon)
                     _buildMenuItem(

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/laporan_controller.dart';
+import '../../controllers/pengeluaran_controller.dart';
 import '../../models/laporan_model.dart';
+import '../../models/pengeluaran_model.dart';
 import '../../models/toko_model.dart';
 import '../../services/sheets_sync_service.dart';
 
@@ -14,7 +16,10 @@ class AdminLaporanView extends StatefulWidget {
 
 class _AdminLaporanViewState extends State<AdminLaporanView> {
   final LaporanController _controller = LaporanController();
+  final PengeluaranController _pengeluaranController = PengeluaranController();
+
   List<LaporanModel> _semuaLaporan = [];
+  List<PengeluaranModel> _semuaPengeluaran = [];
   TokoModel? _profilToko;
   bool _isLoading = true;
   bool _sedangEkspor = false;
@@ -56,10 +61,12 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   Future<void> _muatData() async {
     setState(() => _isLoading = true);
     final list = await _controller.ambilSemuaLaporan();
+    final listPengeluaran = await _pengeluaranController.ambilSemuaPengeluaran();
     final profil = await _controller.ambilProfilToko();
     if (!mounted) return;
     setState(() {
       _semuaLaporan = list;
+      _semuaPengeluaran = listPengeluaran;
       _profilToko = profil;
       _isLoading = false;
     });
@@ -104,6 +111,9 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   int _hitungLabaBersihNota(LaporanModel nota) {
     return nota.totalBayar - nota.totalModal;
   }
+
+  int get _totalPengeluaranDanStokKeluar =>
+      _semuaPengeluaran.fold<int>(0, (sum, e) => sum + e.nominal);
 
   void _tampilkanNotif(String pesan, {bool isError = false}) {
     _notifTimer?.cancel();
@@ -337,7 +347,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   _barisInfo('Total Modal (HPP)', _formatRupiah(nota.totalModal)),
                   const SizedBox(height: 4),
                   _barisInfo(
-                    'Estimasi Laba Bersih',
+                    'Laba Penjualan Nota',
                     _formatRupiah(labaBersih),
                     isBold: true,
                     fontSize: 13,
@@ -406,7 +416,9 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     final totalOmzet = listTampil.fold<int>(0, (sum, e) => sum + e.totalBayar);
     final totalJasa = listTampil.fold<int>(0, (sum, e) => sum + e.komponenJasa);
     final totalBarang = listTampil.fold<int>(0, (sum, e) => sum + e.komponenBarang);
-    final totalLaba = listTampil.fold<int>(0, (sum, e) => sum + _hitungLabaBersihNota(e));
+    final labaPenjualan = listTampil.fold<int>(0, (sum, e) => sum + _hitungLabaBersihNota(e));
+    final totalBiaya = _totalPengeluaranDanStokKeluar;
+    final labaBersihRiil = labaPenjualan - totalBiaya;
 
     final cards = [
       _buildKpiCard(
@@ -417,25 +429,25 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
         bgIcon: const Color(0xFFF1F5F9),
       ),
       _buildKpiCard(
-        label: 'Komponen Jasa',
-        nilai: _formatRupiah(totalJasa),
+        label: 'Jasa / Barang',
+        nilai: '${_formatRupiah(totalJasa)} / ${_formatRupiah(totalBarang)}',
         icon: Icons.handyman_outlined,
         accentColor: const Color(0xFF0284C7),
         bgIcon: const Color(0xFFE0F2FE),
       ),
       _buildKpiCard(
-        label: 'Komponen Barang',
-        nilai: _formatRupiah(totalBarang),
-        icon: Icons.inventory_2_outlined,
-        accentColor: const Color(0xFF4F46E5),
-        bgIcon: const Color(0xFFEEF2FF),
+        label: 'Pengeluaran & Stok Keluar',
+        nilai: '-${_formatRupiah(totalBiaya)}',
+        icon: Icons.trending_down_rounded,
+        accentColor: const Color(0xFFDC2626),
+        bgIcon: const Color(0xFFFEF2F2),
       ),
       _buildKpiCard(
-        label: 'Estimasi Laba Bersih',
-        nilai: _formatRupiah(totalLaba),
+        label: 'Laba Bersih Riil',
+        nilai: _formatRupiah(labaBersihRiil),
         icon: Icons.trending_up_rounded,
-        accentColor: totalLaba >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
-        bgIcon: totalLaba >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+        accentColor: labaBersihRiil >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
+        bgIcon: labaBersihRiil >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
       ),
     ];
 
@@ -748,7 +760,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              const Text('Laba Bersih', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                              const Text('Laba Nota', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
                               const SizedBox(height: 2),
                               Text(
                                 _formatRupiah(labaBersih),
@@ -968,7 +980,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Unduh rekap rincian pembayaran, omzet, dan estimasi laba bersih dalam format Excel atau PDF.',
+                        'Unduh rekap rincian pembayaran, omzet, dan laba bersih riil dalam format Excel atau PDF.',
                         style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                       ),
                       const SizedBox(height: 12),
@@ -1109,7 +1121,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
                 const SizedBox(height: 16),
 
-                // 2. KARTU RINGKASAN KPI (OMZET, JASA, BARANG, LABA BERSIH)
+                // 2. KARTU RINGKASAN KPI (OMZET, JASA/BARANG, PENGELUARAN, LABA BERSIH RIIL)
                 _buildSummaryKpiSection(listTampil, isCompact: false),
 
                 const SizedBox(height: 16),
@@ -1145,7 +1157,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                             ),
                             SizedBox(height: 4),
                             Text(
-                              'Unduh rekap rincian pembayaran, omzet, dan estimasi laba bersih dalam format Excel atau PDF',
+                              'Unduh rekap rincian pembayaran, omzet, dan laba bersih riil dalam format Excel atau PDF',
                               style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
                             ),
                           ],
@@ -1315,7 +1327,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                 child: Align(
                                   alignment: Alignment.centerRight,
                                   child: Text(
-                                    'LABA\nBERSIH',
+                                    'LABA\nNOTA',
                                     textAlign: TextAlign.right,
                                     style: TextStyle(
                                       fontSize: 10.5,

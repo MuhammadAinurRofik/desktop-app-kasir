@@ -6,6 +6,7 @@ import '../views/admin/dashboard.dart';
 import '../views/admin/stok.dart';
 import '../views/admin/jasa.dart';
 import '../views/admin/laporan.dart';
+import '../views/admin/pengeluaran.dart';
 import '../views/admin/diskon.dart';
 import '../views/admin/usaha_akun.dart';
 
@@ -35,6 +36,7 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
     'Laporan Keuangan',
     'Diskon & Voucher',
     'Usaha & Akun',
+    'Pengeluaran & Stok Keluar',
   ];
 
   @override
@@ -51,6 +53,7 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
       return 1;
     }
     if (u.punyaAkses(AppPermissions.lihatLaporan)) return 3;
+    if (u.punyaAkses(AppPermissions.kelolaPengeluaran)) return 6;
     if (u.punyaAkses(AppPermissions.kelolaDiskon)) return 4;
     if (u.punyaAkses(AppPermissions.kelolaPengguna) ||
         u.punyaAkses(AppPermissions.pengaturanToko)) {
@@ -80,6 +83,8 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
             });
           },
         );
+      case 6:
+        return PengeluaranView(user: widget.user);
       default:
         return const AdminDashboardContent();
     }

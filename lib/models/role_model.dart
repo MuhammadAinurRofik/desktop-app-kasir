@@ -14,9 +14,10 @@ class AppPermissions {
   static const String lihatHargaModal = 'lihat_harga_modal';
   static const String kelolaDiskon = 'kelola_diskon';
 
-  // 3. Grup Laporan & Keuangan
+  // 3. Grup Laporan, Pengeluaran & Keuangan
   static const String lihatDashboard = 'lihat_dashboard';
   static const String lihatLaporan = 'lihat_laporan';
+  static const String kelolaPengeluaran = 'kelola_pengeluaran';
   static const String exportLaporan = 'export_laporan';
 
   // 4. Grup Sistem, Pengguna & Pengaturan
@@ -34,6 +35,7 @@ class AppPermissions {
     kelolaDiskon,
     lihatDashboard,
     lihatLaporan,
+    kelolaPengeluaran,
     exportLaporan,
     kelolaPengguna,
     pengaturanToko,
@@ -112,9 +114,9 @@ class AppPermissions {
       ],
     ),
     PermissionGroup(
-      judulGrup: 'Dashboard & Laporan Keuangan',
+      judulGrup: 'Dashboard, Laporan & Pengeluaran',
       deskripsiGrup:
-          'Akses ringkasan performa usaha, omzet, laba bersih, dan ekspor data',
+          'Akses ringkasan performa usaha, omzet, pencatatan pengeluaran/stok terbuang, dan ekspor data',
       items: [
         PermissionItem(
           kode: lihatDashboard,
@@ -127,6 +129,12 @@ class AppPermissions {
           nama: 'Lihat Laporan Transaksi & Laba',
           keterangan:
               'Membuka riwayat lengkap transaksi dan analisis keuntungan usaha',
+        ),
+        PermissionItem(
+          kode: kelolaPengeluaran,
+          nama: 'Catat Pengeluaran & Stok Terbuang',
+          keterangan:
+              'Membuka menu Pengeluaran & Stok Keluar untuk mencatat biaya operasional dan barang rusak/kedaluwarsa',
         ),
         PermissionItem(
           kode: exportLaporan,
