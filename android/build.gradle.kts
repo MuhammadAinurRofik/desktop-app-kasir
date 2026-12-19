@@ -22,3 +22,19 @@ subprojects {
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
+
+subprojects {
+    val setCompileSdk = {
+        val android = project.extensions.findByName("android")
+        if (android is com.android.build.gradle.BaseExtension) {
+            android.compileSdkVersion(36)
+        }
+    }
+    if (project.state.executed) {
+        setCompileSdk()
+    } else {
+        afterEvaluate {
+            setCompileSdk()
+        }
+    }
+}

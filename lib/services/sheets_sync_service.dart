@@ -131,7 +131,7 @@ class SheetsSyncService {
     return isConfigured;
   }
 
-  void jadwalkanSyncStok({bool allowEmpty = true}) {
+  void jadwalkanSyncStok({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerStok?.cancel();
     _timerStok = Timer(const Duration(milliseconds: 1200), () {
@@ -139,7 +139,7 @@ class SheetsSyncService {
     });
   }
 
-  void jadwalkanSyncJasa({bool allowEmpty = true}) {
+  void jadwalkanSyncJasa({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerJasa?.cancel();
     _timerJasa = Timer(const Duration(milliseconds: 1200), () {
@@ -147,7 +147,7 @@ class SheetsSyncService {
     });
   }
 
-  void jadwalkanSyncTransaksi({bool allowEmpty = true}) {
+  void jadwalkanSyncTransaksi({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerTransaksi?.cancel();
     _timerTransaksi = Timer(const Duration(milliseconds: 1200), () {
@@ -171,47 +171,47 @@ class SheetsSyncService {
     });
   }
 
-  void jadwalkanSyncDiskon() {
+  void jadwalkanSyncDiskon({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerDiskon?.cancel();
     _timerDiskon = Timer(const Duration(milliseconds: 1200), () {
-      sinkronkanDiskonSaja();
+      sinkronkanDiskonSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncPengeluaran() {
+  void jadwalkanSyncPengeluaran({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerPengeluaran?.cancel();
     _timerPengeluaran = Timer(const Duration(milliseconds: 1200), () {
-      sinkronkanPengeluaranSaja();
+      sinkronkanPengeluaranSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncSupplier() {
+  void jadwalkanSyncSupplier({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerSupplier?.cancel();
     _timerSupplier = Timer(const Duration(milliseconds: 1200), () {
-      sinkronkanSupplierSaja();
+      sinkronkanSupplierSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncPembelian() {
+  void jadwalkanSyncPembelian({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerPembelian?.cancel();
     _timerPembelian = Timer(const Duration(milliseconds: 1200), () {
-      sinkronkanPembelianSaja();
+      sinkronkanPembelianSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncRefund() {
+  void jadwalkanSyncRefund({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerRefund?.cancel();
     _timerRefund = Timer(const Duration(milliseconds: 1200), () {
-      sinkronkanRefundSaja();
+      sinkronkanRefundSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncBahanBaku({bool allowEmpty = true}) {
+  void jadwalkanSyncBahanBaku({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerBahanBaku?.cancel();
     _timerBahanBaku = Timer(const Duration(milliseconds: 1200), () {
@@ -219,7 +219,7 @@ class SheetsSyncService {
     });
   }
 
-  void jadwalkanSyncResepBom({bool allowEmpty = true}) {
+  void jadwalkanSyncResepBom({bool allowEmpty = false}) {
     if (_sedangTarikData) return;
     _timerResepBom?.cancel();
     _timerResepBom = Timer(const Duration(milliseconds: 1200), () {
@@ -1318,7 +1318,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanStokSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanStokSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1389,7 +1389,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanJasaSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanJasaSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1441,7 +1441,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanTransaksiSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanTransaksiSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1526,7 +1526,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanDiskonSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanDiskonSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1535,6 +1535,7 @@ class SheetsSyncService {
     try {
       final sqfliteDb = await DatabaseService.instance.database;
       final daftarDiskon = await DiskonController().ambilSemuaDiskon(sqfliteDb);
+      if (daftarDiskon.isEmpty && !allowEmpty) return null;
 
       final diskonRows = daftarDiskon.map((d) {
         return [
@@ -1585,7 +1586,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanPengeluaranSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanPengeluaranSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1594,6 +1595,7 @@ class SheetsSyncService {
     try {
       final daftarPengeluaran =
           await PengeluaranController().ambilSemuaPengeluaran();
+      if (daftarPengeluaran.isEmpty && !allowEmpty) return null;
 
       final pengeluaranRows = daftarPengeluaran.map((p) {
         return [
@@ -1633,7 +1635,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanSupplierSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanSupplierSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1642,6 +1644,7 @@ class SheetsSyncService {
     try {
       final daftarSupplier =
           await PembelianController().ambilSemuaSupplier();
+      if (daftarSupplier.isEmpty && !allowEmpty) return null;
 
       final supplierRows = daftarSupplier.map((s) {
         return [
@@ -1676,7 +1679,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanPembelianSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanPembelianSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1685,6 +1688,7 @@ class SheetsSyncService {
     try {
       final daftarPembelian =
           await PembelianController().ambilSemuaPembelian();
+      if (daftarPembelian.isEmpty && !allowEmpty) return null;
 
       final pembelianRows = daftarPembelian.map((p) {
         return [
@@ -1722,7 +1726,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanRefundSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanRefundSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1730,6 +1734,7 @@ class SheetsSyncService {
 
     try {
       final daftarRefund = await RefundController().ambilSemuaRefund();
+      if (daftarRefund.isEmpty && !allowEmpty) return null;
 
       final refundRows = daftarRefund.map((r) {
         return [
@@ -1770,7 +1775,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanBahanBakuSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanBahanBakuSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1816,7 +1821,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanResepBomSaja({bool allowEmpty = true}) async {
+  Future<String?> sinkronkanResepBomSaja({bool allowEmpty = false}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1855,7 +1860,7 @@ class SheetsSyncService {
         for (final r in listItem) {
           final idBahan = r['bahan_baku_id']?.toString() ?? '';
           final takaranRaw = (r['takaran_per_porsi'] as num?)?.toDouble() ?? 0.0;
-          
+
           // Jika bilangan bulat (misal 20.0) ubah jadi "20", jika desimal (misal 2.5) tetap "2.5"
           final takaranTeks = takaranRaw == takaranRaw.toInt()
               ? takaranRaw.toInt().toString()
@@ -1911,23 +1916,23 @@ class SheetsSyncService {
       return 'URL Google Apps Script belum diisi.';
     }
 
-    final errStok = await sinkronkanStokSaja();
+    final errStok = await sinkronkanStokSaja(allowEmpty: false);
     if (errStok != null) {
       return 'Koneksi internet terputus atau URL tidak valid. Data tetap aman tersimpan lokal.';
     }
 
-    await sinkronkanJasaSaja();
-    await sinkronkanTransaksiSaja();
+    await sinkronkanJasaSaja(allowEmpty: false);
+    await sinkronkanTransaksiSaja(allowEmpty: false);
     await sinkronkanProfilUsaha();
     await sinkronkanRoleSaja();
     await sinkronkanAkunSaja();
-    await sinkronkanDiskonSaja();
-    await sinkronkanPengeluaranSaja();
-    await sinkronkanSupplierSaja();
-    await sinkronkanPembelianSaja();
-    await sinkronkanRefundSaja();
-    await sinkronkanBahanBakuSaja();
-    await sinkronkanResepBomSaja();
+    await sinkronkanDiskonSaja(allowEmpty: false);
+    await sinkronkanPengeluaranSaja(allowEmpty: false);
+    await sinkronkanSupplierSaja(allowEmpty: false);
+    await sinkronkanPembelianSaja(allowEmpty: false);
+    await sinkronkanRefundSaja(allowEmpty: false);
+    await sinkronkanBahanBakuSaja(allowEmpty: false);
+    await sinkronkanResepBomSaja(allowEmpty: false);
     return null;
   }
 
@@ -1980,8 +1985,8 @@ class SheetsSyncService {
           )
           .timeout(const Duration(seconds: 8));
 
-      jadwalkanSyncStok();
-      jadwalkanSyncBahanBaku();
+      jadwalkanSyncStok(allowEmpty: false);
+      jadwalkanSyncBahanBaku(allowEmpty: false);
 
       return response.statusCode == 200 || response.statusCode == 302;
     } catch (_) {

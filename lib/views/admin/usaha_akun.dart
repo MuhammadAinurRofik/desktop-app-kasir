@@ -6,6 +6,7 @@ import '../../controllers/usaha_akun_controller.dart';
 import '../../models/role_model.dart';
 import '../../models/user_model.dart';
 import '../../services/app_storage_service.dart';
+import '../../services/database_service.dart';
 import '../../services/sheets_sync_service.dart';
 
 class AdminUsahaAkunView extends StatefulWidget {
@@ -38,6 +39,7 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
   bool _isLoading = true;
   bool _isSavingUsaha = false;
   bool _isSyncingSheets = false;
+  bool _isPullingSheets = false;
 
   String? _notifPesan;
   bool _notifIsError = false;
@@ -98,6 +100,14 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
     _alamatCtrl.dispose();
     _webhookUrlCtrl.dispose();
     super.dispose();
+  }
+
+  /// Mengecek apakah database lokal sudah punya data usaha (bukan HP baru yang kosong)
+  Future<bool> _apakahDataLokalKosong() async {
+    final stok = await DatabaseService.instance.getAllStok();
+    final jasa = await DatabaseService.instance.getAllJasa();
+    final transaksi = await DatabaseService.instance.getAllLaporan();
+    return stok.isEmpty && jasa.isEmpty && transaksi.isEmpty;
   }
 
   Future<void> _muatData() async {
@@ -227,10 +237,14 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
       logoPath: logoFinal,
     );
 
+    // PENGAMAN: Jangan kirim profil/role/akun ke Sheets jika data lokal masih kosong
+    final lokalKosong = await _apakahDataLokalKosong();
     if (err == null && urlBersih.isNotEmpty) {
-      await SheetsSyncService.instance.sinkronkanProfilUsaha();
-      await SheetsSyncService.instance.sinkronkanRoleSaja();
-      await SheetsSyncService.instance.sinkronkanAkunSaja();
+      if (!lokalKosong) {
+        await SheetsSyncService.instance.sinkronkanProfilUsaha();
+        await SheetsSyncService.instance.sinkronkanRoleSaja();
+        await SheetsSyncService.instance.sinkronkanAkunSaja();
+      }
       await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
     }
 
@@ -253,11 +267,19 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
       return;
     }
 
+    if (lokalKosong && urlBersih.isNotEmpty) {
+      _tampilkanNotif(
+        'Profil disimpan lokal. Pengiriman otomatis ke Google Sheets ditahan karena data lokal masih kosong—silakan klik "Tarik Data" terlebih dahulu.',
+      );
+      return;
+    }
+
     _tampilkanNotif(
         'Profil usaha "${_namaUsahaCtrl.text.trim()}" berhasil disimpan & disinkronkan.');
   }
 
-  Future<void> _jalankanSinkronisasiSheets() async {
+  /// TARIK DATA DARI GOOGLE SHEETS (AMAN UNTUK HP BARU)
+  Future<void> _jalankanTarikDataSheets() async {
     final urlBersih = _webhookUrlCtrl.text.trim();
     if (urlBersih.isEmpty) {
       _tampilkanNotif(
@@ -266,6 +288,94 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
       return;
     }
 
+    SheetsSyncService.instance.webhookUrl = urlBersih;
+    await AppStorageService.instance.simpanWebhookUrl(urlBersih);
+
+    setState(() => _isPullingSheets = true);
+    final err =
+        await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
+    if (!mounted) return;
+    setState(() => _isPullingSheets = false);
+
+    if (err != null) {
+      _tampilkanNotif(err, isError: true);
+      return;
+    }
+    await _muatData();
+    widget.onProfilTersimpan?.call();
+    _tampilkanNotif(
+        'Berhasil menarik data terbaru dari Google Sheets ke perangkat ini!');
+  }
+
+  /// KIRIM BACKUP KE GOOGLE SHEETS (DENGAN PENGECEKAN DATA KOSONG + DIALOG KONFIRMASI)
+  Future<void> _konfirmasiKirimBackupSheets() async {
+    final urlBersih = _webhookUrlCtrl.text.trim();
+    if (urlBersih.isEmpty) {
+      _tampilkanNotif(
+          'Masukkan URL Web App Google Apps Script terlebih dahulu.',
+          isError: true);
+      return;
+    }
+
+    // PENGAMAN: Blokir kirim backup jika data lokal masih benar-benar kosong
+    final lokalKosong = await _apakahDataLokalKosong();
+    if (lokalKosong) {
+      _tampilkanNotif(
+        'Kirim Backup dibatalkan: data lokal masih kosong. Gunakan "Tarik Data" terlebih dahulu agar data di Google Sheets tetap aman.',
+        isError: true,
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    final lanjut = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.cloud_upload_outlined, color: Color(0xFFD97706)),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Kirim Backup ke Google Sheets?',
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: const Text(
+          'Data di Google Sheets akan diperbarui mengikuti data yang ada di perangkat ini.\n\n'
+          'Pastikan ini adalah perangkat utama yang datanya sudah lengkap.',
+          style: TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child:
+                const Text('Batal', style: TextStyle(color: Color(0xFF475569))),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF059669),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Ya, Kirim Backup'),
+          ),
+        ],
+      ),
+    );
+
+    if (lanjut != true) return;
+    await _jalankanSinkronisasiSheets();
+  }
+
+  Future<void> _jalankanSinkronisasiSheets() async {
+    final urlBersih = _webhookUrlCtrl.text.trim();
     SheetsSyncService.instance.webhookUrl = urlBersih;
     await AppStorageService.instance.simpanWebhookUrl(urlBersih);
 
@@ -281,7 +391,7 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
     await _muatData();
     widget.onProfilTersimpan?.call();
     _tampilkanNotif(
-        'Sinkronisasi data Profil, Role, Akun, Stok & Katalog Jasa ke Google Sheets berhasil!');
+        'Backup data Profil, Role, Akun, Stok & Katalog Jasa ke Google Sheets berhasil!');
   }
 
   // ==================== MODAL TAMBAH / EDIT ROLE ====================
@@ -1082,6 +1192,8 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
 
   Widget _buildPanelIdentitasUsaha(bool adaLogoValid,
       {required bool isCompact}) {
+    final sedangSibukSheets = _isSyncingSheets || _isPullingSheets;
+
     final formFields = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1245,7 +1357,7 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
         ),
         const SizedBox(height: 18),
 
-        // INTEGRASI GOOGLE SHEETS BACKUP
+        // INTEGRASI GOOGLE SHEETS BACKUP (DIPISAH: TARIK VS KIRIM)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1275,7 +1387,7 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'Tempel URL Web App Apps Script (/exec) untuk pencadangan transaksi, stok, role & akun otomatis saat online.',
+                'Pada HP baru, gunakan "Tarik Data dari Cloud" terlebih dahulu agar data di Google Sheets tidak tertimpa.',
                 style: TextStyle(fontSize: 11, color: Color(0xFF047857)),
               ),
               const SizedBox(height: 10),
@@ -1295,26 +1407,97 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                 ),
               ),
               const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed:
-                    _isSyncingSheets ? null : _jalankanSinkronisasiSheets,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF059669),
-                  side: const BorderSide(color: Color(0xFF059669)),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(9)),
+              if (isCompact) ...[
+                ElevatedButton.icon(
+                  onPressed:
+                      sedangSibukSheets ? null : _jalankanTarikDataSheets,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9)),
+                  ),
+                  icon: const Icon(Icons.cloud_download_outlined, size: 17),
+                  label: Text(
+                    _isPullingSheets
+                        ? 'Menarik Data...'
+                        : 'Tarik Data dari Cloud',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                 ),
-                icon: const Icon(Icons.sync_rounded, size: 17),
-                label: Text(
-                  _isSyncingSheets
-                      ? 'Menyinkronkan Data...'
-                      : 'Sinkronkan Semua Data Sekarang',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed:
+                      sedangSibukSheets ? null : _konfirmasiKirimBackupSheets,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF059669),
+                    side: const BorderSide(color: Color(0xFF059669)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9)),
+                  ),
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 17),
+                  label: Text(
+                    _isSyncingSheets
+                        ? 'Mengirim Backup...'
+                        : 'Kirim Backup ke Cloud',
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                 ),
-              ),
+              ] else
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: sedangSibukSheets
+                            ? null
+                            : _jalankanTarikDataSheets,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF059669),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9)),
+                        ),
+                        icon:
+                            const Icon(Icons.cloud_download_outlined, size: 16),
+                        label: Text(
+                          _isPullingSheets ? 'Menarik...' : 'Tarik Data',
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: sedangSibukSheets
+                            ? null
+                            : _konfirmasiKirimBackupSheets,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF059669),
+                          side: const BorderSide(color: Color(0xFF059669)),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(9)),
+                        ),
+                        icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+                        label: Text(
+                          _isSyncingSheets ? 'Mengirim...' : 'Kirim Backup',
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
