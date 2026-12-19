@@ -2,13 +2,21 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/laporan_controller.dart';
 import '../../controllers/pengeluaran_controller.dart';
+import '../../controllers/refund_controller.dart';
 import '../../models/laporan_model.dart';
 import '../../models/pengeluaran_model.dart';
+import '../../models/refund_model.dart';
 import '../../models/toko_model.dart';
 import '../../services/sheets_sync_service.dart';
+import 'widgets/refund_dialog.dart';
 
 class AdminLaporanView extends StatefulWidget {
-  const AdminLaporanView({super.key});
+  final bool bolehProsesRefund;
+
+  const AdminLaporanView({
+    super.key,
+    this.bolehProsesRefund = true,
+  });
 
   @override
   State<AdminLaporanView> createState() => _AdminLaporanViewState();
@@ -17,9 +25,11 @@ class AdminLaporanView extends StatefulWidget {
 class _AdminLaporanViewState extends State<AdminLaporanView> {
   final LaporanController _controller = LaporanController();
   final PengeluaranController _pengeluaranController = PengeluaranController();
+  final RefundController _refundController = RefundController();
 
   List<LaporanModel> _semuaLaporan = [];
   List<PengeluaranModel> _semuaPengeluaran = [];
+  List<RefundModel> _semuaRefund = [];
   TokoModel? _profilToko;
   bool _isLoading = true;
   bool _sedangEkspor = false;
@@ -62,11 +72,13 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     setState(() => _isLoading = true);
     final list = await _controller.ambilSemuaLaporan();
     final listPengeluaran = await _pengeluaranController.ambilSemuaPengeluaran();
+    final listRefund = await _refundController.ambilSemuaRefund();
     final profil = await _controller.ambilProfilToko();
     if (!mounted) return;
     setState(() {
       _semuaLaporan = list;
       _semuaPengeluaran = listPengeluaran;
+      _semuaRefund = listRefund;
       _profilToko = profil;
       _isLoading = false;
     });
@@ -108,12 +120,29 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     return selisih > 0 ? selisih : 0;
   }
 
+  List<RefundModel> _refundUntukNota(String noNota) {
+    return _semuaRefund.where((r) => r.idLaporan == noNota).toList();
+  }
+
+  int _totalNominalRefundNota(String noNota) {
+    return _refundUntukNota(noNota).fold<int>(0, (sum, r) => sum + r.nominalRefund);
+  }
+
   int _hitungLabaBersihNota(LaporanModel nota) {
-    return nota.totalBayar - nota.totalModal;
+    final refundNota = _refundUntukNota(nota.noNota);
+    final totalUangKembali =
+        refundNota.fold<int>(0, (sum, r) => sum + r.nominalRefund);
+    final totalHppKembali = refundNota
+        .where((r) => r.kembalikanStok)
+        .fold<int>(0, (sum, r) => sum + r.hppRefund);
+    return (nota.totalBayar - totalUangKembali) - (nota.totalModal - totalHppKembali);
   }
 
   int get _totalPengeluaranDanStokKeluar =>
       _semuaPengeluaran.fold<int>(0, (sum, e) => sum + e.nominal);
+
+  int get _totalSemuaRefund =>
+      _semuaRefund.fold<int>(0, (sum, r) => sum + r.nominalRefund);
 
   void _tampilkanNotif(String pesan, {bool isError = false}) {
     _notifTimer?.cancel();
@@ -173,11 +202,60 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     }
   }
 
+  Future<void> _bukaDialogRefundItem({
+    required LaporanModel nota,
+    required DetailLaporanModel item,
+  }) async {
+    final sudahDirefundQty = _refundUntukNota(nota.noNota)
+        .where((r) =>
+            r.kodeProduk == item.kodeItem && r.namaProduk == item.namaItem)
+        .fold<int>(0, (sum, r) => sum + r.qtyRefund);
+    final sisaQty = item.qty - sudahDirefundQty;
+
+    if (sisaQty <= 0) {
+      _tampilkanNotif(
+        'Item "${item.namaItem}" pada nota ini sudah direfund seluruhnya.',
+        isError: true,
+      );
+      return;
+    }
+
+    final hasil = await showDialog<RefundModel>(
+      context: context,
+      builder: (_) => RefundDialog(
+        idLaporan: nota.noNota,
+        kodeProdukAwal: item.kodeItem,
+        namaProdukAwal: item.namaItem,
+        qtyMaksimal: sisaQty,
+        hargaSatuanAwal: item.hargaJual,
+        hppSatuanAwal: item.hargaModal,
+        namaPetugas: nota.namaKasir,
+        defaultKembalikanStok: item.tipeItem != 'jasa',
+      ),
+    );
+
+    if (hasil != null && mounted) {
+      await _muatData();
+      _tampilkanNotif(
+        'Refund "${hasil.namaProduk}" (${hasil.qtyRefund} ${item.satuan}) berhasil diproses.',
+      );
+    }
+  }
+
   Future<void> _bukaDetailNota(LaporanModel nota) async {
     final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = _profilToko?.alamat ?? '';
     final telpUsaha = _profilToko?.telepon ?? '';
     final diskonNota = _hitungDiskonNota(nota);
+    final listRefundNota = _refundUntukNota(nota.noNota);
+    final totalRefundNota = _totalNominalRefundNota(nota.noNota);
+    final totalBayarSetelahRefund =
+        (nota.totalBayar - totalRefundNota).clamp(0, nota.totalBayar);
+    final hppKembaliNota = listRefundNota
+        .where((r) => r.kembalikanStok)
+        .fold<int>(0, (sum, r) => sum + r.hppRefund);
+    final totalModalAkhir =
+        (nota.totalModal - hppKembaliNota).clamp(0, nota.totalModal);
     final labaBersih = _hitungLabaBersihNota(nota);
 
     await showDialog(
@@ -202,7 +280,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
           ],
         ),
         content: SizedBox(
-          width: 460,
+          width: 480,
           child: SingleChildScrollView(
             child: Container(
               padding: const EdgeInsets.all(18),
@@ -260,9 +338,9 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   const SizedBox(height: 8),
                   ...nota.items.map(
                     (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Column(
@@ -289,10 +367,90 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                             _formatRupiah(item.subtotal),
                             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                           ),
+                          if (widget.bolehProsesRefund) ...[
+                            const SizedBox(width: 8),
+                            InkWell(
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _bukaDialogRefundItem(nota: nota, item: item);
+                              },
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                                ),
+                                child: const Text(
+                                  'Refund',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ),
+
+                  if (listRefundNota.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'RIWAYAT REFUND NOTA',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFB91C1C),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ...listRefundNota.map(
+                            (r) => Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${r.namaProduk} (${r.qtyRefund}x) • ${r.alasan} [${r.kembalikanStok ? 'Stok kembali' : 'Stok tidak kembali'}]',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF7F1D1D),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '-${_formatRupiah(r.nominalRefund)}',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFFDC2626),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   if (nota.catatan.trim().isNotEmpty) ...[
                     const SizedBox(height: 6),
@@ -334,8 +492,26 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                       valueColor: const Color(0xFFD97706),
                     ),
                   ],
+                  if (totalRefundNota > 0) ...[
+                    const SizedBox(height: 4),
+                    _barisInfo(
+                      'Total Refund',
+                      '-${_formatRupiah(totalRefundNota)}',
+                      valueColor: const Color(0xFFDC2626),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   _barisInfo('Total Bayar', _formatRupiah(nota.totalBayar), isBold: true, fontSize: 14),
+                  if (totalRefundNota > 0) ...[
+                    const SizedBox(height: 4),
+                    _barisInfo(
+                      'Total Akhir (Setelah Refund)',
+                      _formatRupiah(totalBayarSetelahRefund),
+                      isBold: true,
+                      fontSize: 13.5,
+                      valueColor: const Color(0xFF0F172A),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   _barisInfo('Uang Diterima', _formatRupiah(nota.uangDiterima)),
                   const SizedBox(height: 4),
@@ -344,7 +520,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   const SizedBox(height: 10),
                   const Divider(height: 1, color: Color(0xFFCBD5E1)),
                   const SizedBox(height: 10),
-                  _barisInfo('Total Modal (HPP)', _formatRupiah(nota.totalModal)),
+                  _barisInfo('Total Modal (HPP)', _formatRupiah(totalModalAkhir)),
                   const SizedBox(height: 4),
                   _barisInfo(
                     'Laba Penjualan Nota',
@@ -413,7 +589,8 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   }
 
   Widget _buildSummaryKpiSection(List<LaporanModel> listTampil, {required bool isCompact}) {
-    final totalOmzet = listTampil.fold<int>(0, (sum, e) => sum + e.totalBayar);
+    final totalOmzetKotor = listTampil.fold<int>(0, (sum, e) => sum + e.totalBayar);
+    final totalOmzet = totalOmzetKotor - _totalSemuaRefund;
     final totalJasa = listTampil.fold<int>(0, (sum, e) => sum + e.komponenJasa);
     final totalBarang = listTampil.fold<int>(0, (sum, e) => sum + e.komponenBarang);
     final labaPenjualan = listTampil.fold<int>(0, (sum, e) => sum + _hitungLabaBersihNota(e));
@@ -557,6 +734,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   /// Kartu Riwayat Nota khusus layar HP / sempit (< 960 px)
   Widget _buildMobileNotaCard(LaporanModel nota) {
     final diskonNota = _hitungDiskonNota(nota);
+    final refundNota = _totalNominalRefundNota(nota.noNota);
     final labaBersih = _hitungLabaBersihNota(nota);
 
     return Material(
@@ -585,14 +763,37 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                    child: Text(
-                      nota.noNota,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
-                      ),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          nota.noNota,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        if (refundNota > 0)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFEE2E2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'REFUND -${_formatRupiah(refundNota)}',
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFFDC2626),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   Container(
@@ -746,7 +947,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                               const Text('Total Bayar', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
                               const SizedBox(height: 2),
                               Text(
-                                _formatRupiah(nota.totalBayar),
+                                _formatRupiah(nota.totalBayar - refundNota),
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.bold,
@@ -1121,7 +1322,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
 
                 const SizedBox(height: 16),
 
-                // 2. KARTU RINGKASAN KPI (OMZET, JASA/BARANG, PENGELUARAN, LABA BERSIH RIIL)
+                // 2. KARTU RINGKASAN KPI
                 _buildSummaryKpiSection(listTampil, isCompact: false),
 
                 const SizedBox(height: 16),
@@ -1382,6 +1583,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                       itemBuilder: (context, index) {
                                         final nota = listTampil[index];
                                         final diskonNota = _hitungDiskonNota(nota);
+                                        final refundNota = _totalNominalRefundNota(nota.noNota);
                                         final labaBersih = _hitungLabaBersihNota(nota);
 
                                         return Material(
@@ -1417,6 +1619,24 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                               color: Color(0xFF94A3B8),
                                                             ),
                                                           ),
+                                                          if (refundNota > 0) ...[
+                                                            const SizedBox(height: 4),
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                              decoration: BoxDecoration(
+                                                                color: const Color(0xFFFEE2E2),
+                                                                borderRadius: BorderRadius.circular(5),
+                                                              ),
+                                                              child: Text(
+                                                                'REFUND -${_formatRupiah(refundNota)}',
+                                                                style: const TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight: FontWeight.bold,
+                                                                  color: Color(0xFFDC2626),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ],
                                                       ),
                                                     ),
@@ -1532,7 +1752,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                                                     child: Align(
                                                       alignment: Alignment.centerRight,
                                                       child: Text(
-                                                        _formatRupiah(nota.totalBayar),
+                                                        _formatRupiah(nota.totalBayar - refundNota),
                                                         style: const TextStyle(
                                                           fontSize: 13,
                                                           fontWeight: FontWeight.bold,

@@ -54,6 +54,9 @@ class _KasirPosViewState extends State<KasirPosView> {
   bool get _bolehBeriDiskon =>
       widget.user.punyaAkses(AppPermissions.beriDiskon);
 
+  bool get _bolehProsesRefund =>
+      widget.user.punyaAkses(AppPermissions.prosesRefund);
+
   bool get _bolehKePanelAdmin {
     final u = widget.user;
     return u.punyaAkses(AppPermissions.lihatDashboard) ||
@@ -659,6 +662,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                           controller: _controller,
                           profilToko: _profilToko,
                           onNotify: _tampilkanSnack,
+                          bolehProsesRefund: _bolehProsesRefund,
+                          namaKasir: widget.user.nama,
+                          onRefundSelesai: _muatDataKatalog,
                         ),
                         style: OutlinedButton.styleFrom(
                           backgroundColor: Colors.white,

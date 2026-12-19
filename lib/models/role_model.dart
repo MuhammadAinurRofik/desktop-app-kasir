@@ -18,6 +18,7 @@ class AppPermissions {
   // 3. Grup Laporan, Pengeluaran & Keuangan
   static const String lihatDashboard = 'lihat_dashboard';
   static const String lihatLaporan = 'lihat_laporan';
+  static const String prosesRefund = 'proses_refund';
   static const String kelolaPengeluaran = 'kelola_pengeluaran';
   static const String exportLaporan = 'export_laporan';
 
@@ -37,6 +38,7 @@ class AppPermissions {
     kelolaDiskon,
     lihatDashboard,
     lihatLaporan,
+    prosesRefund,
     kelolaPengeluaran,
     exportLaporan,
     kelolaPengguna,
@@ -125,7 +127,7 @@ class AppPermissions {
     PermissionGroup(
       judulGrup: 'Dashboard, Laporan & Pengeluaran',
       deskripsiGrup:
-          'Akses ringkasan performa usaha, omzet, pencatatan pengeluaran/stok terbuang, dan ekspor data',
+          'Akses ringkasan performa usaha, omzet, refund transaksi, pencatatan pengeluaran/stok terbuang, dan ekspor data',
       items: [
         PermissionItem(
           kode: lihatDashboard,
@@ -138,6 +140,12 @@ class AppPermissions {
           nama: 'Lihat Laporan Transaksi & Laba',
           keterangan:
               'Membuka riwayat lengkap transaksi dan analisis keuntungan usaha',
+        ),
+        PermissionItem(
+          kode: prosesRefund,
+          nama: 'Proses Refund & Retur Transaksi',
+          keterangan:
+              'Mengizinkan pengembalian barang atau uang pelanggan pada detail nota transaksi',
         ),
         PermissionItem(
           kode: kelolaPengeluaran,

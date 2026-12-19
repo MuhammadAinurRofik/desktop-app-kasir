@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:sqflite/sqflite.dart';
 import '../models/resep_model.dart';
 import '../services/database_service.dart';
+import '../services/sheets_sync_service.dart';
 
 class ResepController {
   final DatabaseService _dbService = DatabaseService.instance;
@@ -83,7 +84,10 @@ class ResepController {
     return rows.map((e) => BahanBakuModel.fromMap(e)).toList();
   }
 
-  Future<void> simpanBahanBaku(BahanBakuModel bahan) async {
+  Future<void> simpanBahanBaku(
+    BahanBakuModel bahan, {
+    bool syncKeCloud = true,
+  }) async {
     final db = await _dbService.database;
     await pastikanTabelAda(db);
     await db.insert(
@@ -91,21 +95,30 @@ class ResepController {
       bahan.toMap(),
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    if (syncKeCloud) {
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
+    }
   }
 
-  Future<void> hapusBahanBaku(String id) async {
+  Future<void> hapusBahanBaku(String id, {bool syncKeCloud = true}) async {
     final db = await _dbService.database;
     await pastikanTabelAda(db);
     await db.delete('resep_produk', where: 'bahan_baku_id = ?', whereArgs: [id]);
     await db.delete('bahan_baku', where: 'id = ?', whereArgs: [id]);
+    if (syncKeCloud) {
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
+      SheetsSyncService.instance.jadwalkanSyncResepBom();
+    }
   }
 
   /// Otomatis menambah saldo gudang bahan baku saat mencatat nota pembelian supplier.
+  /// Jika bahan sudah ada (berdasarkan nama), hanya stok gramnya yang bertambah.
   Future<void> tambahStokDariPembelian({
     required String namaBahan,
     required String satuanBeli,
     required int qtyBeli,
     required int hargaBeliSatuan,
+    bool syncKeCloud = true,
   }) async {
     if (namaBahan.trim().isEmpty || qtyBeli <= 0) return;
     final db = await _dbService.database;
@@ -150,6 +163,10 @@ class ResepController {
         'harga_per_satuan': hargaPerUnitTerkecil,
       });
     }
+
+    if (syncKeCloud) {
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
+    }
   }
 
   // =========================================================================
@@ -158,6 +175,7 @@ class ResepController {
   Future<void> simpanResepProduk({
     required String kodeProduk,
     required List<KomposisiResepModel> daftarBahan,
+    bool syncKeCloud = true,
   }) async {
     final db = await _dbService.database;
     await pastikanTabelAda(db);
@@ -175,6 +193,10 @@ class ResepController {
         'bahan_baku_id': item.bahanBakuId,
         'takaran_per_porsi': item.takaranPerPorsi,
       });
+    }
+
+    if (syncKeCloud) {
+      SheetsSyncService.instance.jadwalkanSyncResepBom();
     }
   }
 
@@ -269,6 +291,7 @@ class ResepController {
   Future<void> potongBahanBakuDariPenjualan({
     required String kodeProduk,
     required int qtyTerjual,
+    bool syncKeCloud = true,
   }) async {
     if (qtyTerjual <= 0) return;
     final db = await _dbService.database;
@@ -306,6 +329,10 @@ class ResepController {
         whereArgs: [bahanId],
       );
     }
+
+    if (syncKeCloud) {
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
+    }
   }
 
   /// Menarik data bahan baku dari riwayat nota pembelian lama (detail_pembelian_stok)
@@ -342,10 +369,14 @@ class ResepController {
         satuanBeli: satuan,
         qtyBeli: qty,
         hargaBeliSatuan: harga,
+        syncKeCloud: false,
       );
       jumlahItemDipulihkan++;
     }
 
+    if (jumlahItemDipulihkan > 0) {
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
+    }
     return jumlahItemDipulihkan;
   }
 }

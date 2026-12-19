@@ -3,12 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../../../controllers/diskon_controller.dart';
 import '../../../controllers/kasir_controller.dart';
+import '../../../controllers/refund_controller.dart';
 import '../../../models/diskon_model.dart';
 import '../../../models/laporan_model.dart';
+import '../../../models/refund_model.dart';
 import '../../../models/toko_model.dart';
 import '../../../services/database_service.dart';
 import '../../../services/sheets_sync_service.dart';
 import '../../../services/struk_service.dart';
+import '../../admin/widgets/refund_dialog.dart';
 import 'kasir_theme.dart';
 
 class KasirDialogs {
@@ -41,8 +44,13 @@ class KasirDialogs {
     );
   }
 
-  static Widget _barisStruk(String label, String val,
-      {bool isBold = false, double fontSize = 12}) {
+  static Widget _barisStruk(
+    String label,
+    String val, {
+    bool isBold = false,
+    double fontSize = 12,
+    Color? valueColor,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -55,7 +63,7 @@ class KasirDialogs {
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
-              color: KasirTheme.textDark,
+              color: valueColor ?? KasirTheme.textDark,
             ),
           ),
         ),
@@ -1561,13 +1569,24 @@ class KasirDialogs {
     required KasirController controller,
     required TokoModel? profilToko,
     required void Function(String pesan, {bool isError}) onNotify,
+    bool bolehProsesRefund = false,
+    String namaKasir = '',
+    Future<void> Function()? onRefundSelesai,
   }) async {
     await SheetsSyncService.instance.tarikDataDariSheets();
+    final refundCtrl = RefundController();
     final semuaRiwayat = await controller.ambilRiwayatTransaksiKasir();
+    List<RefundModel> semuaRefund = await refundCtrl.ambilSemuaRefund();
     if (!context.mounted) return;
 
     bool hanyaHariIni = true;
     String cariNota = '';
+
+    int totalRefundUntukNota(String noNota) {
+      return semuaRefund
+          .where((r) => r.idLaporan == noNota)
+          .fold<int>(0, (sum, r) => sum + r.nominalRefund);
+    }
 
     await showDialog(
       context: context,
@@ -1747,12 +1766,33 @@ class KasirDialogs {
                                   const SizedBox(height: 10),
                               itemBuilder: (context, index) {
                                 final nota = listTampil[index];
+                                final refundNota =
+                                    totalRefundUntukNota(nota.noNota);
+                                final refundListNota = semuaRefund
+                                    .where((r) => r.idLaporan == nota.noNota)
+                                    .toList();
+
                                 return InkWell(
                                   onTap: () => bukaDetailStrukReadOnly(
                                     context: context,
                                     nota: nota,
                                     profilToko: profilToko,
                                     onNotify: onNotify,
+                                    bolehProsesRefund: bolehProsesRefund,
+                                    namaKasirAktif: namaKasir,
+                                    listRefundNota: refundListNota,
+                                    onRefundSelesai: () async {
+                                      final updatedRefund =
+                                          await refundCtrl.ambilSemuaRefund();
+                                      if (ctx.mounted) {
+                                        setStateDialog(() {
+                                          semuaRefund = updatedRefund;
+                                        });
+                                      }
+                                      if (onRefundSelesai != null) {
+                                        await onRefundSelesai();
+                                      }
+                                    },
                                   ),
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
@@ -1773,14 +1813,48 @@ class KasirDialogs {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                nota.noNota,
-                                                style: const TextStyle(
-                                                  fontSize: 12.5,
-                                                  fontFamily: 'monospace',
-                                                  fontWeight: FontWeight.bold,
-                                                  color: KasirTheme.navyPrimary,
-                                                ),
+                                              Wrap(
+                                                spacing: 6,
+                                                runSpacing: 3,
+                                                crossAxisAlignment:
+                                                    WrapCrossAlignment.center,
+                                                children: [
+                                                  Text(
+                                                    nota.noNota,
+                                                    style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      fontFamily: 'monospace',
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: KasirTheme
+                                                          .navyPrimary,
+                                                    ),
+                                                  ),
+                                                  if (refundNota > 0)
+                                                    Container(
+                                                      padding: const EdgeInsets
+                                                          .symmetric(
+                                                          horizontal: 6,
+                                                          vertical: 2),
+                                                      decoration: BoxDecoration(
+                                                        color: const Color(
+                                                            0xFFFEE2E2),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(5),
+                                                      ),
+                                                      child: Text(
+                                                        'REFUND -${KasirTheme.formatRupiah(refundNota)}',
+                                                        style: const TextStyle(
+                                                          fontSize: 9.5,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color:
+                                                              Color(0xFFDC2626),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
                                               ),
                                               const SizedBox(height: 2),
                                               Text(
@@ -1812,7 +1886,9 @@ class KasirDialogs {
                                           children: [
                                             Text(
                                               KasirTheme.formatRupiah(
-                                                  nota.totalBayar),
+                                                  (nota.totalBayar - refundNota)
+                                                      .clamp(
+                                                          0, nota.totalBayar)),
                                               style: const TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.bold,
@@ -1882,12 +1958,20 @@ class KasirDialogs {
     required LaporanModel nota,
     required TokoModel? profilToko,
     required void Function(String pesan, {bool isError}) onNotify,
+    bool bolehProsesRefund = false,
+    String namaKasirAktif = '',
+    List<RefundModel> listRefundNota = const [],
+    Future<void> Function()? onRefundSelesai,
   }) async {
     final namaUsaha = profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
     final alamatUsaha = profilToko?.alamat ?? '';
     final telpUsaha = profilToko?.telepon ?? '';
     final subtotalAsli = nota.items.fold<int>(0, (sum, i) => sum + i.subtotal);
     final potongan = (subtotalAsli - nota.totalBayar).clamp(0, subtotalAsli);
+    final totalRefundNota =
+        listRefundNota.fold<int>(0, (sum, r) => sum + r.nominalRefund);
+    final totalAkhir =
+        (nota.totalBayar - totalRefundNota).clamp(0, nota.totalBayar);
 
     await showDialog(
       context: context,
@@ -1913,7 +1997,7 @@ class KasirDialogs {
           ],
         ),
         content: SizedBox(
-          width: 410,
+          width: 430,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1961,9 +2045,10 @@ class KasirDialogs {
                       const Divider(height: 20),
                       ...nota.items.map(
                         (i) => Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.only(bottom: 8),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
                                 child: Text(
@@ -1977,10 +2062,128 @@ class KasirDialogs {
                                 style: const TextStyle(
                                     fontSize: 12, fontWeight: FontWeight.w600),
                               ),
+                              if (bolehProsesRefund) ...[
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () async {
+                                    final sudahDirefundQty = listRefundNota
+                                        .where((r) =>
+                                            r.kodeProduk == i.kodeItem &&
+                                            r.namaProduk == i.namaItem)
+                                        .fold<int>(
+                                            0, (sum, r) => sum + r.qtyRefund);
+                                    final sisaQty = i.qty - sudahDirefundQty;
+                                    if (sisaQty <= 0) {
+                                      onNotify(
+                                        'Item "${i.namaItem}" pada nota ini sudah direfund seluruhnya.',
+                                        isError: true,
+                                      );
+                                      return;
+                                    }
+
+                                    Navigator.pop(ctx);
+                                    final hasil = await showDialog<RefundModel>(
+                                      context: context,
+                                      builder: (_) => RefundDialog(
+                                        idLaporan: nota.noNota,
+                                        kodeProdukAwal: i.kodeItem,
+                                        namaProdukAwal: i.namaItem,
+                                        qtyMaksimal: sisaQty,
+                                        hargaSatuanAwal: i.hargaJual,
+                                        hppSatuanAwal: i.hargaModal,
+                                        namaPetugas: namaKasirAktif.isNotEmpty
+                                            ? namaKasirAktif
+                                            : nota.namaKasir,
+                                        defaultKembalikanStok:
+                                            i.tipeItem != 'jasa',
+                                      ),
+                                    );
+                                    if (hasil != null) {
+                                      if (onRefundSelesai != null) {
+                                        await onRefundSelesai();
+                                      }
+                                      onNotify(
+                                        'Refund "${hasil.namaProduk}" (${hasil.qtyRefund} ${i.satuan}) berhasil diproses.',
+                                      );
+                                    }
+                                  },
+                                  borderRadius: BorderRadius.circular(7),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(7),
+                                      border: Border.all(
+                                          color: const Color(0xFFFCA5A5)),
+                                    ),
+                                    child: const Text(
+                                      'Refund',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
                       ),
+                      if (listRefundNota.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'RIWAYAT REFUND NOTA',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFFB91C1C),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              ...listRefundNota.map(
+                                (r) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 3),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${r.namaProduk} (${r.qtyRefund}x) • ${r.alasan}',
+                                          style: const TextStyle(
+                                              fontSize: 10.5,
+                                              color: Color(0xFF7F1D1D)),
+                                        ),
+                                      ),
+                                      Text(
+                                        '-${KasirTheme.formatRupiah(r.nominalRefund)}',
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFDC2626),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       if (nota.catatan.trim().isNotEmpty) ...[
                         const SizedBox(height: 8),
                         Container(
@@ -2022,9 +2225,29 @@ class KasirDialogs {
                         ),
                         const SizedBox(height: 6),
                       ],
+                      if (totalRefundNota > 0) ...[
+                        _barisStruk(
+                          'Total Refund',
+                          '-${KasirTheme.formatRupiah(totalRefundNota)}',
+                          valueColor: const Color(0xFFDC2626),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       _barisStruk(
-                          'Total Bayar', KasirTheme.formatRupiah(nota.totalBayar),
-                          isBold: true, fontSize: 13.5),
+                        'Total Bayar',
+                        KasirTheme.formatRupiah(nota.totalBayar),
+                        isBold: true,
+                        fontSize: 13.5,
+                      ),
+                      if (totalRefundNota > 0) ...[
+                        const SizedBox(height: 4),
+                        _barisStruk(
+                          'Total Akhir (Setelah Refund)',
+                          KasirTheme.formatRupiah(totalAkhir),
+                          isBold: true,
+                          fontSize: 13,
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       _barisStruk('Dibayar (${nota.metodeBayar})',
                           KasirTheme.formatRupiah(nota.uangDiterima)),

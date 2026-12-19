@@ -217,6 +217,7 @@ class PembelianController {
     final mapStokByKode = {for (var s in semuaStok) s.kode: s};
     final isKuliner = await _resepController.isModeKulinerAktif();
     bool adaPerubahanStokJual = false;
+    bool adaPerubahanBahanBaku = false;
 
     for (final item in pembelian.items) {
       if (item.isProdukJual && item.kodeItem.isNotEmpty) {
@@ -261,6 +262,7 @@ class PembelianController {
             where: 'id = ?',
             whereArgs: [existing.first['id']],
           );
+          adaPerubahanBahanBaku = true;
         }
       }
     }
@@ -278,6 +280,9 @@ class PembelianController {
 
     if (adaPerubahanStokJual) {
       SheetsSyncService.instance.jadwalkanSyncStok();
+    }
+    if (adaPerubahanBahanBaku) {
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
     }
     SheetsSyncService.instance.jadwalkanSyncPembelian();
   }

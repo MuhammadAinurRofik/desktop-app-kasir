@@ -7,11 +7,13 @@ import 'package:sqflite/sqflite.dart';
 import '../controllers/diskon_controller.dart';
 import '../controllers/pembelian_controller.dart';
 import '../controllers/pengeluaran_controller.dart';
+import '../controllers/refund_controller.dart';
 import '../models/diskon_model.dart';
 import '../models/jasa_model.dart';
 import '../models/laporan_model.dart';
 import '../models/pembelian_model.dart';
 import '../models/pengeluaran_model.dart';
+import '../models/refund_model.dart';
 import '../models/role_model.dart';
 import '../models/stok_model.dart';
 import '../models/toko_model.dart';
@@ -32,6 +34,9 @@ class SheetsSyncService {
   Timer? _timerPengeluaran;
   Timer? _timerSupplier;
   Timer? _timerPembelian;
+  Timer? _timerRefund;
+  Timer? _timerBahanBaku;
+  Timer? _timerResepBom;
 
   bool _sedangTarikData = false;
   DateTime? _terakhirTarikSukses;
@@ -82,6 +87,36 @@ class SheetsSyncService {
     'Total Belanja Modal (Rp)',
     'Catatan',
     'Dicatat Oleh',
+  ];
+
+  static const List<String> _headersRefund = [
+    'ID Refund',
+    'No Nota',
+    'Waktu Refund',
+    'Kode Produk',
+    'Nama Produk',
+    'Qty Refund',
+    'Nominal Refund (Rp)',
+    'HPP Refund (Rp)',
+    'Kembalikan Stok',
+    'Alasan',
+    'Diproses Oleh',
+  ];
+
+  static const List<String> _headersBahanBaku = [
+    'ID Bahan',
+    'Nama Bahan',
+    'Satuan Terkecil',
+    'Stok Tersedia',
+    'Min Stok',
+    'Harga per Satuan (Rp)',
+  ];
+
+  static const List<String> _headersResepBom = [
+    'ID',
+    'Kode Produk',
+    'ID Bahan Baku',
+    'Takaran per Porsi',
   ];
 
   bool get isConfigured =>
@@ -165,6 +200,52 @@ class SheetsSyncService {
     _timerPembelian = Timer(const Duration(milliseconds: 1200), () {
       sinkronkanPembelianSaja();
     });
+  }
+
+  void jadwalkanSyncRefund() {
+    if (_sedangTarikData) return;
+    _timerRefund?.cancel();
+    _timerRefund = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanRefundSaja();
+    });
+  }
+
+  void jadwalkanSyncBahanBaku({bool allowEmpty = true}) {
+    if (_sedangTarikData) return;
+    _timerBahanBaku?.cancel();
+    _timerBahanBaku = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanBahanBakuSaja(allowEmpty: allowEmpty);
+    });
+  }
+
+  void jadwalkanSyncResepBom({bool allowEmpty = true}) {
+    if (_sedangTarikData) return;
+    _timerResepBom?.cancel();
+    _timerResepBom = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanResepBomSaja(allowEmpty: allowEmpty);
+    });
+  }
+
+  // Helper internal agar tabel bahan_baku & resep_produk selalu sesuai dengan ResepController
+  Future<void> _pastikanTabelBomAda(Database sqfliteDb) async {
+    await sqfliteDb.execute('''
+      CREATE TABLE IF NOT EXISTS bahan_baku (
+        id TEXT PRIMARY KEY,
+        nama TEXT NOT NULL,
+        satuan_terkecil TEXT NOT NULL,
+        stok_tersedia REAL NOT NULL DEFAULT 0,
+        min_stok REAL NOT NULL DEFAULT 0,
+        harga_per_satuan REAL NOT NULL DEFAULT 0
+      )
+    ''');
+    await sqfliteDb.execute('''
+      CREATE TABLE IF NOT EXISTS resep_produk (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kode_produk TEXT NOT NULL,
+        bahan_baku_id TEXT NOT NULL,
+        takaran_per_porsi REAL NOT NULL
+      )
+    ''');
   }
 
   // =========================================================================
@@ -898,6 +979,141 @@ class SheetsSyncService {
         }
       }
 
+      // ---------------------------------------------------------------------
+      // K. Sinkronkan Data Refund dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      if (decoded.containsKey('refund') && decoded['refund'] is List) {
+        final List<dynamic> cloudRefund = decoded['refund'];
+        final sqfliteDb = await db.database;
+        final refundCtrl = RefundController();
+        await refundCtrl.pastikanTabelAda(sqfliteDb);
+
+        final Set<String> idRefundCloud = {};
+        for (final row in cloudRefund) {
+          if (row is! List || row.length < 11) continue;
+          final id = row[0].toString().trim();
+          if (id.isEmpty) continue;
+          idRefundCloud.add(id);
+
+          final kembaliStr = row[8].toString().trim().toLowerCase();
+          final itemRefund = RefundModel(
+            id: id,
+            idLaporan: row[1].toString().trim(),
+            tanggal: DateTime.tryParse(row[2].toString()) ?? DateTime.now(),
+            kodeProduk: row[3].toString().trim(),
+            namaProduk: row[4].toString().trim(),
+            qtyRefund: int.tryParse(row[5].toString()) ?? 0,
+            nominalRefund: int.tryParse(row[6].toString()) ?? 0,
+            hppRefund: int.tryParse(row[7].toString()) ?? 0,
+            kembalikanStok:
+                kembaliStr == '1' || kembaliStr == 'true' || kembaliStr == 'ya',
+            alasan: row[9].toString().trim(),
+            diprosesOleh: row[10].toString().trim(),
+          );
+
+          await sqfliteDb.insert(
+            'refund_transaksi',
+            itemRefund.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+
+        final lokalRefund = await refundCtrl.ambilSemuaRefund();
+        for (final r in lokalRefund) {
+          if (!idRefundCloud.contains(r.id)) {
+            await sqfliteDb.delete(
+              'refund_transaksi',
+              where: 'id = ?',
+              whereArgs: [r.id],
+            );
+          }
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // L. Sinkronkan Master Bahan Baku (beserta sisa gram) dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      if (decoded.containsKey('bahan_baku') && decoded['bahan_baku'] is List) {
+        final List<dynamic> cloudBahan = decoded['bahan_baku'];
+        final sqfliteDb = await db.database;
+        await _pastikanTabelBomAda(sqfliteDb);
+
+        final Set<String> idBahanCloud = {};
+        for (final row in cloudBahan) {
+          if (row is! List || row.length < 4) continue;
+          final id = row[0].toString().trim();
+          final nama = row[1].toString().trim();
+          if (id.isEmpty || nama.isEmpty) continue;
+          idBahanCloud.add(id);
+
+          final satuanTerkecil = row[2].toString().trim();
+          final stokTersedia = double.tryParse(row[3].toString()) ?? 0.0;
+          final minStok =
+              row.length >= 5 ? (double.tryParse(row[4].toString()) ?? 0.0) : 0.0;
+          final hargaPerSatuan =
+              row.length >= 6 ? (double.tryParse(row[5].toString()) ?? 0.0) : 0.0;
+
+          await sqfliteDb.insert(
+            'bahan_baku',
+            {
+              'id': id,
+              'nama': nama,
+              'satuan_terkecil':
+                  satuanTerkecil.isEmpty ? 'gram' : satuanTerkecil,
+              'stok_tersedia': stokTersedia,
+              'min_stok': minStok,
+              'harga_per_satuan': hargaPerSatuan,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+
+        if (idBahanCloud.isNotEmpty) {
+          final lokalBahan = await sqfliteDb.query('bahan_baku', columns: ['id']);
+          for (final b in lokalBahan) {
+            final lokalId = b['id']?.toString() ?? '';
+            if (lokalId.isNotEmpty && !idBahanCloud.contains(lokalId)) {
+              await sqfliteDb.delete(
+                'bahan_baku',
+                where: 'id = ?',
+                whereArgs: [lokalId],
+              );
+            }
+          }
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // M. Sinkronkan Data Resep BOM (resep_produk) dari Cloud ke Lokal
+      // ---------------------------------------------------------------------
+      if (decoded.containsKey('resep_bom') && decoded['resep_bom'] is List) {
+        final List<dynamic> cloudResep = decoded['resep_bom'];
+        final sqfliteDb = await db.database;
+        await _pastikanTabelBomAda(sqfliteDb);
+
+        await sqfliteDb.delete('resep_produk');
+        for (final row in cloudResep) {
+          if (row is! List || row.length < 4) continue;
+          final id = int.tryParse(row[0].toString().trim());
+          final kodeProduk = row[1].toString().trim();
+          final idBahan = row[2].toString().trim();
+          if (kodeProduk.isEmpty || idBahan.isEmpty) continue;
+
+          final takaran = double.tryParse(row[3].toString()) ?? 0.0;
+
+          await sqfliteDb.insert(
+            'resep_produk',
+            {
+              'id': ?id,
+              'kode_produk': kodeProduk,
+              'bahan_baku_id': idBahan,
+              'takaran_per_porsi': takaran,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+      }
+
       _terakhirTarikSukses = DateTime.now();
       return null;
     } catch (_) {
@@ -1209,9 +1425,18 @@ class SheetsSyncService {
 
     try {
       final daftarLaporan = await DatabaseService.instance.getAllLaporan();
+      final daftarRefund = await RefundController().ambilSemuaRefund();
       if (daftarLaporan.isEmpty && !allowEmpty) return null;
 
       final transaksiRows = daftarLaporan.map((lap) {
+        final refundNota =
+            daftarRefund.where((r) => r.idLaporan == lap.noNota).toList();
+        final totalRefund =
+            refundNota.fold<int>(0, (sum, r) => sum + r.nominalRefund);
+        final hppKembali = refundNota
+            .where((r) => r.kembalikanStok)
+            .fold<int>(0, (sum, r) => sum + r.hppRefund);
+
         final ringkasanItem = lap.items
             .map((i) => '${i.namaItem} (${i.qty} ${i.satuan})')
             .join(', ');
@@ -1220,7 +1445,20 @@ class SheetsSyncService {
         final subtotalAsli = jasa + barang;
         final potongan =
             (subtotalAsli - lap.totalBayar).clamp(0, subtotalAsli);
-        final labaBersih = lap.totalBayar - lap.totalModal;
+
+        final totalBayarAkhir =
+            (lap.totalBayar - totalRefund).clamp(0, lap.totalBayar);
+        final totalModalAkhir =
+            (lap.totalModal - hppKembali).clamp(0, lap.totalModal);
+        final labaBersih = totalBayarAkhir - totalModalAkhir;
+
+        String catatanFinal =
+            lap.catatan.trim().isEmpty ? '-' : lap.catatan.trim();
+        if (totalRefund > 0) {
+          final infoRefund = 'REFUND -Rp $totalRefund';
+          catatanFinal =
+              catatanFinal == '-' ? infoRefund : '$catatanFinal | $infoRefund';
+        }
 
         return [
           lap.noNota,
@@ -1231,12 +1469,12 @@ class SheetsSyncService {
               : lap.namaPelanggan.trim(),
           lap.metodeBayar,
           ringkasanItem,
-          lap.catatan.trim().isEmpty ? '-' : lap.catatan.trim(),
+          catatanFinal,
           jasa,
           barang,
           potongan,
-          lap.totalBayar,
-          lap.totalModal,
+          totalBayarAkhir,
+          totalModalAkhir,
           labaBersih,
         ];
       }).toList();
@@ -1460,6 +1698,144 @@ class SheetsSyncService {
     }
   }
 
+  Future<String?> sinkronkanRefundSaja({bool allowEmpty = true}) async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final daftarRefund = await RefundController().ambilSemuaRefund();
+
+      final refundRows = daftarRefund.map((r) {
+        return [
+          r.id,
+          r.idLaporan,
+          r.tanggal.toIso8601String(),
+          r.kodeProduk,
+          r.namaProduk,
+          r.qtyRefund,
+          r.nominalRefund,
+          r.hppRefund,
+          r.kembalikanStok ? 'Ya' : 'Tidak',
+          r.alasan,
+          r.diprosesOleh,
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Refund',
+              'mode': 'replace',
+              'allow_empty': allowEmpty,
+              'headers': _headersRefund,
+              'rows': refundRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Refund (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Refund.';
+    }
+  }
+
+  Future<String?> sinkronkanBahanBakuSaja({bool allowEmpty = true}) async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final sqfliteDb = await DatabaseService.instance.database;
+      await _pastikanTabelBomAda(sqfliteDb);
+      final rows = await sqfliteDb.query('bahan_baku');
+      if (rows.isEmpty && !allowEmpty) return null;
+
+      final bahanRows = rows.map((b) {
+        return [
+          b['id'] ?? '',
+          b['nama'] ?? '',
+          b['satuan_terkecil'] ?? 'gram',
+          b['stok_tersedia'] ?? 0,
+          b['min_stok'] ?? 0,
+          b['harga_per_satuan'] ?? 0,
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Bahan_Baku',
+              'mode': 'replace',
+              'allow_empty': allowEmpty,
+              'headers': _headersBahanBaku,
+              'rows': bahanRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Bahan Baku (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Bahan Baku.';
+    }
+  }
+
+  Future<String?> sinkronkanResepBomSaja({bool allowEmpty = true}) async {
+    if (_sedangTarikData) return null;
+    if (!await _pastikanUrlSiap()) {
+      return 'URL Google Apps Script belum diisi.';
+    }
+
+    try {
+      final sqfliteDb = await DatabaseService.instance.database;
+      await _pastikanTabelBomAda(sqfliteDb);
+      final rows = await sqfliteDb.query('resep_produk');
+      if (rows.isEmpty && !allowEmpty) return null;
+
+      final resepRows = rows.map((r) {
+        return [
+          r['id'] ?? '',
+          r['kode_produk'] ?? '',
+          r['bahan_baku_id'] ?? '',
+          r['takaran_per_porsi'] ?? 0,
+        ];
+      }).toList();
+
+      final res = await http
+          .post(
+            Uri.parse(webhookUrl.trim()),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'tipe': 'Resep_BOM',
+              'mode': 'replace',
+              'allow_empty': allowEmpty,
+              'headers': _headersResepBom,
+              'rows': resepRows,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (res.statusCode != 200 && res.statusCode != 302) {
+        return 'Gagal menyinkronkan data Resep BOM (HTTP ${res.statusCode}).';
+      }
+      return null;
+    } catch (_) {
+      return 'Koneksi internet terputus saat menyinkronkan data Resep BOM.';
+    }
+  }
+
   /// Sinkronisasi manual dari tombol di halaman Usaha & Akun
   Future<String?> sinkronkanMasterData() async {
     if (!await _pastikanUrlSiap()) {
@@ -1480,6 +1856,9 @@ class SheetsSyncService {
     await sinkronkanPengeluaranSaja();
     await sinkronkanSupplierSaja();
     await sinkronkanPembelianSaja();
+    await sinkronkanRefundSaja();
+    await sinkronkanBahanBakuSaja();
+    await sinkronkanResepBomSaja();
     return null;
   }
 
@@ -1533,6 +1912,7 @@ class SheetsSyncService {
           .timeout(const Duration(seconds: 8));
 
       jadwalkanSyncStok();
+      jadwalkanSyncBahanBaku();
 
       return response.statusCode == 200 || response.statusCode == 302;
     } catch (_) {

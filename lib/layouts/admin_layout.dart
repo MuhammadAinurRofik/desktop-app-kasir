@@ -74,7 +74,10 @@ class _AdminLayoutViewState extends State<AdminLayoutView> {
       case 2:
         return AdminJasaView(currentUser: widget.user);
       case 3:
-        return const AdminLaporanView();
+        return AdminLaporanView(
+          bolehProsesRefund:
+              widget.user.punyaAkses(AppPermissions.prosesRefund),
+        );
       case 4:
         return const AdminDiskonView();
       case 5:
