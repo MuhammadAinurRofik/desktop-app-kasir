@@ -3,9 +3,11 @@ import '../models/pembelian_model.dart';
 import '../models/stok_model.dart';
 import '../services/database_service.dart';
 import '../services/sheets_sync_service.dart';
+import 'resep_controller.dart';
 
 class PembelianController {
   final DatabaseService _dbService = DatabaseService.instance;
+  final ResepController _resepController = ResepController();
 
   Future<void> pastikanTabelAda(Database db) async {
     await db.execute('''
@@ -111,8 +113,8 @@ class PembelianController {
   }
 
   /// Menyimpan nota pembelian baru.
-  /// Jika [updateHargaModal] == true, harga modal produk di katalog Stok Barang
-  /// otomatis diperbarui sesuai harga beli terbaru dari supplier.
+  /// - Item 'produk_jual' menambah stok katalog & memperbarui harga modal jika [updateHargaModal] == true.
+  /// - Item 'bahan_baku' otomatis mengisi saldo Gudang Bahan Baku (BOM) jika Jenis Usaha adalah Kuliner/Kafe/F&B.
   Future<String?> simpanPembelianBaru({
     required PembelianModel pembelian,
     bool updateHargaModal = true,
@@ -127,9 +129,10 @@ class PembelianController {
 
     final semuaStok = await _dbService.getAllStok();
     final mapStokByKode = {for (var s in semuaStok) s.kode: s};
+    final isKuliner = await _resepController.isModeKulinerAktif();
     bool adaPerubahanStokJual = false;
 
-    // 1. Update sisa stok & harga modal untuk item bertipe 'produk_jual'
+    // 1. Update sisa stok produk jual & saldo gudang bahan baku
     for (final item in pembelian.items) {
       if (item.isProdukJual && item.kodeItem.isNotEmpty) {
         final produk = mapStokByKode[item.kodeItem];
@@ -157,6 +160,13 @@ class PembelianController {
           );
           adaPerubahanStokJual = true;
         }
+      } else if (!item.isProdukJual && isKuliner) {
+        await _resepController.tambahStokDariPembelian(
+          namaBahan: item.namaItem,
+          satuanBeli: item.satuan,
+          qtyBeli: item.qty,
+          hargaBeliSatuan: item.hargaBeliSatuan,
+        );
       }
     }
 
@@ -198,13 +208,14 @@ class PembelianController {
     return null;
   }
 
-  /// Menghapus nota pembelian (otomatis menarik kembali penambahan stok produk jual)
+  /// Menghapus nota pembelian (otomatis menarik kembali stok produk jual & saldo bahan baku)
   Future<void> hapusPembelian(PembelianModel pembelian) async {
     final db = await _dbService.database;
     await pastikanTabelAda(db);
 
     final semuaStok = await _dbService.getAllStok();
     final mapStokByKode = {for (var s in semuaStok) s.kode: s};
+    final isKuliner = await _resepController.isModeKulinerAktif();
     bool adaPerubahanStokJual = false;
 
     for (final item in pembelian.items) {
@@ -228,6 +239,28 @@ class PembelianController {
             ),
           );
           adaPerubahanStokJual = true;
+        }
+      } else if (!item.isProdukJual && isKuliner) {
+        await _resepController.pastikanTabelAda(db);
+        final konv = _resepController.konversiSatuanBeli(item.satuan);
+        final pengurangan = item.qty * konv.faktorKali;
+        final existing = await db.query(
+          'bahan_baku',
+          where: 'LOWER(nama) = ?',
+          whereArgs: [item.namaItem.trim().toLowerCase()],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          final stokLama =
+              (existing.first['stok_tersedia'] as num?)?.toDouble() ?? 0.0;
+          final stokBaru =
+              (stokLama - pengurangan).clamp(0.0, double.infinity);
+          await db.update(
+            'bahan_baku',
+            {'stok_tersedia': stokBaru},
+            where: 'id = ?',
+            whereArgs: [existing.first['id']],
+          );
         }
       }
     }

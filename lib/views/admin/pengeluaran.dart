@@ -665,22 +665,164 @@ class _PengeluaranViewState extends State<PengeluaranView> {
 
     return Scaffold(
       backgroundColor: _bgPage,
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // HEADER HALAMAN
-            Row(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 900;
+
+          final actionButtons = Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _muatData(tarikCloud: true),
+                icon: const Icon(Icons.sync_rounded, size: 18),
+                label: const Text('Sinkron Cloud'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _navyPrimary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _bukaDialogTambah(awalStokTerbuang: true),
+                icon: const Icon(Icons.delete_sweep_rounded, size: 18),
+                label: const Text('Stok Terbuang'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  side: BorderSide(color: Colors.red.shade300),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _bukaDialogTambah(awalStokTerbuang: false),
+                icon: const Icon(Icons.add_rounded, size: 19),
+                label: const Text(
+                  'Catat Pengeluaran',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _orangeAccent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          );
+
+          final statCards = isCompact
+              ? Column(
+                  children: [
+                    _buildStatCard(
+                      title: 'Biaya Operasional',
+                      value: _formatRupiah(_totalOperasional),
+                      icon: Icons.account_balance_wallet_rounded,
+                      color: _navyPrimary,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildStatCard(
+                      title: 'Kerugian Stok Terbuang',
+                      value: _formatRupiah(_totalKerugianStok),
+                      icon: Icons.broken_image_rounded,
+                      color: Colors.red.shade700,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildStatCard(
+                      title: 'Total Pengurang Laba',
+                      value: _formatRupiah(_grandTotalBiaya),
+                      icon: Icons.trending_down_rounded,
+                      color: _orangeAccent,
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatCard(
+                        title: 'Biaya Operasional',
+                        value: _formatRupiah(_totalOperasional),
+                        icon: Icons.account_balance_wallet_rounded,
+                        color: _navyPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _buildStatCard(
+                        title: 'Kerugian Stok Terbuang',
+                        value: _formatRupiah(_totalKerugianStok),
+                        icon: Icons.broken_image_rounded,
+                        color: Colors.red.shade700,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _buildStatCard(
+                        title: 'Total Pengurang Laba',
+                        value: _formatRupiah(_grandTotalBiaya),
+                        icon: Icons.trending_down_rounded,
+                        color: _orangeAccent,
+                      ),
+                    ),
+                  ],
+                );
+
+          final filterChips = Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildFilterChip('Semua (${_semuaData.length})', 'semua'),
+              _buildFilterChip('Operasional', 'operasional'),
+              _buildFilterChip('Stok Terbuang', 'stok_terbuang'),
+            ],
+          );
+
+          final searchBox = TextField(
+            controller: _searchCtrl,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Cari kategori, produk, keterangan...',
+              prefixIcon: const Icon(Icons.search_rounded, size: 19),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          );
+
+          return Padding(
+            padding: EdgeInsets.all(isCompact ? 16 : 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
+                // HEADER HALAMAN
+                if (isCompact) ...[
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
                         'Pengeluaran & Stok Terbuang',
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: 20,
                           fontWeight: FontWeight.bold,
                           color: _navyPrimary,
                         ),
@@ -689,282 +831,225 @@ class _PengeluaranViewState extends State<PengeluaranView> {
                       Text(
                         'Catat biaya operasional toko dan barang rusak/kedaluwarsa agar laba bersih riil akurat.',
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12.5,
                           color: Colors.grey.shade600,
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      actionButtons,
                     ],
                   ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _muatData(tarikCloud: true),
-                  icon: const Icon(Icons.sync_rounded, size: 18),
-                  label: const Text('Sinkron Cloud'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _navyPrimary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  onPressed: () => _bukaDialogTambah(awalStokTerbuang: true),
-                  icon: const Icon(Icons.delete_sweep_rounded, size: 18),
-                  label: const Text('Stok Terbuang'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade700,
-                    side: BorderSide(color: Colors.red.shade300),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton.icon(
-                  onPressed: () => _bukaDialogTambah(awalStokTerbuang: false),
-                  icon: const Icon(Icons.add_rounded, size: 19),
-                  label: const Text(
-                    'Catat Pengeluaran',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _orangeAccent,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // KARTU RINGKASAN 3 KOLOM
-            Row(
-              children: [
-                Expanded(
-                  child: _buildStatCard(
-                    title: 'Biaya Operasional',
-                    value: _formatRupiah(_totalOperasional),
-                    icon: Icons.account_balance_wallet_rounded,
-                    color: _navyPrimary,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _buildStatCard(
-                    title: 'Kerugian Stok Terbuang',
-                    value: _formatRupiah(_totalKerugianStok),
-                    icon: Icons.broken_image_rounded,
-                    color: Colors.red.shade700,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _buildStatCard(
-                    title: 'Total Pengurang Laba',
-                    value: _formatRupiah(_grandTotalBiaya),
-                    icon: Icons.trending_down_rounded,
-                    color: _orangeAccent,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-
-            // FILTER & PENCARIAN
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Row(
-                children: [
-                  _buildFilterChip('Semua (${_semuaData.length})', 'semua'),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Operasional', 'operasional'),
-                  const SizedBox(width: 8),
-                  _buildFilterChip('Stok Terbuang', 'stok_terbuang'),
-                  const Spacer(),
-                  SizedBox(
-                    width: 280,
-                    child: TextField(
-                      controller: _searchCtrl,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Cari kategori, produk, keterangan...',
-                        prefixIcon: const Icon(Icons.search_rounded, size: 19),
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
+                ] else ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Pengeluaran & Stok Terbuang',
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: _navyPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Catat biaya operasional toko dan barang rusak/kedaluwarsa agar laba bersih riil akurat.',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 16),
+                      actionButtons,
+                    ],
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 14),
+                const SizedBox(height: 18),
 
-            // TABEL DAFTAR PENGELUARAN
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.grey.shade200),
+                // KARTU RINGKASAN
+                statCards,
+                const SizedBox(height: 16),
+
+                // FILTER & PENCARIAN
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: isCompact
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            filterChips,
+                            const SizedBox(height: 12),
+                            searchBox,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: filterChips),
+                            const SizedBox(width: 12),
+                            SizedBox(width: 280, child: searchBox),
+                          ],
+                        ),
                 ),
-                child: _isLoading
-                    ? const Center(child: CircularProgressIndicator())
-                    : listTampil.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 48,
-                                  color: Colors.grey.shade400,
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Belum ada catatan pengeluaran atau stok terbuang.',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(12),
-                            itemCount: listTampil.length,
-                            separatorBuilder: (_, _) =>
-                                Divider(height: 1, color: Colors.grey.shade200),
-                            itemBuilder: (context, index) {
-                              final item = listTampil[index];
-                              final isWst = item.isStokTerbuang;
+                const SizedBox(height: 14),
 
-                              return ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                leading: CircleAvatar(
-                                  backgroundColor: (isWst
-                                          ? Colors.red
-                                          : _navyPrimary)
-                                      .withValues(alpha: 0.1),
-                                  child: Icon(
-                                    isWst
-                                        ? Icons.delete_sweep_rounded
-                                        : Icons.payments_rounded,
-                                    color: isWst
-                                        ? Colors.red.shade700
-                                        : _navyPrimary,
-                                    size: 20,
-                                  ),
-                                ),
-                                title: Row(
+                // TABEL DAFTAR PENGELUARAN
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: _isLoading
+                        ? const Center(child: CircularProgressIndicator())
+                        : listTampil.isEmpty
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isWst
-                                            ? Colors.red.shade50
-                                            : Colors.blueGrey.shade50,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        item.kategori,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: isWst
-                                              ? Colors.red.shade800
-                                              : _navyPrimary,
-                                        ),
-                                      ),
+                                    Icon(
+                                      Icons.receipt_long_outlined,
+                                      size: 48,
+                                      color: Colors.grey.shade400,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        isWst && item.namaProduk != null
-                                            ? '${item.namaProduk} (${item.qtyProduk} unit) — ${item.keterangan}'
-                                            : item.keterangan,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      'Belum ada catatan pengeluaran atau stok terbuang.',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: Colors.grey.shade600,
                                       ),
                                     ),
                                   ],
                                 ),
-                                subtitle: Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    '${_formatTanggal(item.tanggal)}  •  Dicatat oleh: ${item.dicatatOleh}',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                  ),
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.all(12),
+                                itemCount: listTampil.length,
+                                separatorBuilder: (_, _) => Divider(
+                                  height: 1,
+                                  color: Colors.grey.shade200,
                                 ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      '-${_formatRupiah(item.nominal)}',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.red.shade700,
-                                      ),
+                                itemBuilder: (context, index) {
+                                  final item = listTampil[index];
+                                  final isWst = item.isStokTerbuang;
+
+                                  return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
                                     ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      tooltip: 'Hapus Catatan',
-                                      onPressed: () => _konfirmasiHapus(item),
-                                      icon: Icon(
-                                        Icons.delete_outline_rounded,
-                                        color: Colors.grey.shade600,
+                                    leading: CircleAvatar(
+                                      backgroundColor:
+                                          (isWst ? Colors.red : _navyPrimary)
+                                              .withValues(alpha: 0.1),
+                                      child: Icon(
+                                        isWst
+                                            ? Icons.delete_sweep_rounded
+                                            : Icons.payments_rounded,
+                                        color: isWst
+                                            ? Colors.red.shade700
+                                            : _navyPrimary,
                                         size: 20,
                                       ),
                                     ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-              ),
+                                    title: Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: isWst
+                                                ? Colors.red.shade50
+                                                : Colors.blueGrey.shade50,
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            item.kategori,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: isWst
+                                                  ? Colors.red.shade800
+                                                  : _navyPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          isWst && item.namaProduk != null
+                                              ? '${item.namaProduk} (${item.qtyProduk} unit) — ${item.keterangan}'
+                                              : item.keterangan,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    subtitle: Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '${_formatTanggal(item.tanggal)}  •  Dicatat oleh: ${item.dicatatOleh}',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Colors.grey.shade600,
+                                        ),
+                                      ),
+                                    ),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          '-${_formatRupiah(item.nominal)}',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.red.shade700,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        IconButton(
+                                          tooltip: 'Hapus Catatan',
+                                          onPressed: () =>
+                                              _konfirmasiHapus(item),
+                                          icon: Icon(
+                                            Icons.delete_outline_rounded,
+                                            color: Colors.grey.shade600,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

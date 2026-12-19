@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import '../../controllers/kasir_controller.dart';
+import '../../controllers/resep_controller.dart';
 import '../../layouts/admin_layout.dart';
 import '../../models/jasa_model.dart';
 import '../../models/kategori_model.dart';
+import '../../models/resep_model.dart';
 import '../../models/role_model.dart';
 import '../../models/stok_model.dart';
 import '../../models/toko_model.dart';
@@ -27,12 +29,15 @@ class KasirPosView extends StatefulWidget {
 
 class _KasirPosViewState extends State<KasirPosView> {
   final KasirController _controller = KasirController();
+  final ResepController _resepController = ResepController();
   final TextEditingController _searchCtrl = TextEditingController();
 
   TokoModel? _profilToko;
   List<StokModel> _semuaProduk = [];
   List<JasaModel> _semuaJasa = [];
   List<KategoriModel> _semuaKategori = [];
+  Map<String, RingkasanBomProduk> _mapBomProduk = {};
+  bool _isModeKuliner = false;
 
   final List<CartItemModel> _keranjang = [];
   String _kategoriAktif = 'Semua';
@@ -56,7 +61,7 @@ class _KasirPosViewState extends State<KasirPosView> {
         u.punyaAkses(AppPermissions.kelolaStok) ||
         u.punyaAkses(AppPermissions.lihatLaporan) ||
         u.punyaAkses(AppPermissions.kelolaPengguna) ||
-        u.punyaAkses(AppPermissions.pengaturanToko) || 
+        u.punyaAkses(AppPermissions.pengaturanToko) ||
         u.punyaAkses(AppPermissions.kelolaDiskon);
   }
 
@@ -95,6 +100,10 @@ class _KasirPosViewState extends State<KasirPosView> {
     final produk = await _controller.ambilSemuaProduk();
     final jasa = await _controller.ambilSemuaJasa();
     final kategori = await _controller.ambilSemuaKategori();
+    final modeKuliner = await _resepController.isModeKulinerAktif();
+    final mapBom = modeKuliner
+        ? await _resepController.ambilSemuaRingkasanBom()
+        : <String, RingkasanBomProduk>{};
 
     if (!mounted) return;
     setState(() {
@@ -102,8 +111,48 @@ class _KasirPosViewState extends State<KasirPosView> {
       _semuaProduk = produk;
       _semuaJasa = jasa;
       _semuaKategori = kategori;
+      _isModeKuliner = modeKuliner;
+      _mapBomProduk = mapBom;
       _isLoading = false;
     });
+  }
+
+  /// Menghitung sisa maksimal porsi produk yang masih bisa ditambahkan ke keranjang
+  /// dengan memperhitungkan bahan baku yang sedang dipakai oleh item lain di keranjang.
+  int _hitungMaxPorsiTersediaUntukProduk(StokModel produk) {
+    final bom = _isModeKuliner ? _mapBomProduk[produk.kode] : null;
+    if (bom == null || !bom.punyaResep) {
+      return produk.stok;
+    }
+
+    // Hitung total bahan baku yang sudah terpakai oleh item lain di keranjang saat ini
+    final Map<String, double> terpakaiDiKeranjang = {};
+    for (final cartItem in _keranjang) {
+      if (cartItem.tipeItem != 'produk' || cartItem.kodeItem == produk.kode) {
+        continue;
+      }
+      final bomCart = _mapBomProduk[cartItem.kodeItem];
+      if (bomCart == null || !bomCart.punyaResep) continue;
+      for (final komp in bomCart.komposisi) {
+        terpakaiDiKeranjang[komp.bahanBakuId] =
+            (terpakaiDiKeranjang[komp.bahanBakuId] ?? 0.0) +
+                (komp.takaranPerPorsi * cartItem.qty);
+      }
+    }
+
+    int? minSanggup;
+    for (final komp in bom.komposisi) {
+      if (komp.takaranPerPorsi <= 0) continue;
+      final sudahDipakai = terpakaiDiKeranjang[komp.bahanBakuId] ?? 0.0;
+      final sisaBahan =
+          (komp.stokTersedia - sudahDipakai).clamp(0.0, double.infinity);
+      final sanggup = (sisaBahan / komp.takaranPerPorsi).floor();
+      if (minSanggup == null || sanggup < minSanggup) {
+        minSanggup = sanggup;
+      }
+    }
+
+    return minSanggup ?? 0;
   }
 
   bool get _fiturJasaAktif => _profilToko?.fiturJasaAktif ?? true;
@@ -267,8 +316,12 @@ class _KasirPosViewState extends State<KasirPosView> {
   }
 
   void _tambahProdukKeKeranjang(StokModel produk) {
-    if (produk.stok <= 0) {
-      _tampilkanSnack('Stok "${produk.nama}" sedang habis!', isError: true);
+    final maxTersedia = _hitungMaxPorsiTersediaUntukProduk(produk);
+    if (maxTersedia <= 0) {
+      _tampilkanSnack(
+        'Stok/bahan baku "${produk.nama}" sedang habis!',
+        isError: true,
+      );
       return;
     }
 
@@ -277,13 +330,13 @@ class _KasirPosViewState extends State<KasirPosView> {
     );
 
     if (idx != -1) {
-      if (_keranjang[idx].qty < produk.stok) {
+      if (_keranjang[idx].qty < maxTersedia) {
         setState(() {
           _keranjang[idx].qty += 1;
         });
       } else {
         _tampilkanSnack(
-          'Jumlah sudah mencapai batas stok tersedia (${produk.stok} ${produk.satuan}).',
+          'Jumlah sudah mencapai batas maksimal tersedia ($maxTersedia ${produk.satuan}).',
           isError: true,
         );
       }
@@ -299,7 +352,7 @@ class _KasirPosViewState extends State<KasirPosView> {
             hargaModal: produk.modal,
             hargaJual: produk.jual,
             hargaFleksibel: false,
-            maxStok: produk.stok,
+            maxStok: maxTersedia,
             qty: 1,
           ),
         );
@@ -353,9 +406,21 @@ class _KasirPosViewState extends State<KasirPosView> {
 
   void _tambahItemKeranjang(int index, {VoidCallback? onSheetUpdated}) {
     final item = _keranjang[index];
-    if (item.tipeItem == 'produk' && item.qty >= item.maxStok) {
-      _tampilkanSnack('Mencapai batas stok (${item.maxStok}).', isError: true);
-      return;
+    if (item.tipeItem == 'produk') {
+      final produkRef = _semuaProduk.cast<StokModel?>().firstWhere(
+            (p) => p?.kode == item.kodeItem,
+            orElse: () => null,
+          );
+      final batasDinamis = produkRef != null
+          ? _hitungMaxPorsiTersediaUntukProduk(produkRef)
+          : item.maxStok;
+      if (item.qty >= batasDinamis) {
+        _tampilkanSnack(
+          'Mencapai batas stok/bahan baku ($batasDinamis ${item.satuan}).',
+          isError: true,
+        );
+        return;
+      }
     }
     setState(() => item.qty += 1);
     onSheetUpdated?.call();
@@ -764,7 +829,7 @@ class _KasirPosViewState extends State<KasirPosView> {
                 ),
               ),
 
-              // NOTIFIKASI INLINE (Mendorong kategori ke bawah, tidak tumpang tindih)
+              // NOTIFIKASI INLINE
               AnimatedSize(
                 duration: const Duration(milliseconds: 200),
                 curve: Curves.easeOut,
@@ -981,12 +1046,24 @@ class _KasirPosViewState extends State<KasirPosView> {
                                 final produk = entry['data'] as StokModel;
                                 final terpilih =
                                     _adaDiKeranjang('produk', produk.kode);
-                                final habis = produk.stok <= 0;
+                                final bom = _isModeKuliner
+                                    ? _mapBomProduk[produk.kode]
+                                    : null;
+                                final punyaResep =
+                                    bom != null && bom.punyaResep;
+                                final stokDinamis =
+                                    _hitungMaxPorsiTersediaUntukProduk(produk);
+                                final habis = stokDinamis <= 0;
+
                                 return KasirItemCard(
                                   nama: produk.nama,
                                   subInfo: habis
-                                      ? 'Stok Habis (0 ${produk.satuan})'
-                                      : 'Sisa ${produk.stok} ${produk.satuan} • ${produk.kode}',
+                                      ? (punyaResep
+                                          ? 'Bahan Baku Habis (0 ${produk.satuan})'
+                                          : 'Stok Habis (0 ${produk.satuan})')
+                                      : (punyaResep
+                                          ? 'Siap $stokDinamis ${produk.satuan} • Resep'
+                                          : 'Sisa ${produk.stok} ${produk.satuan} • ${produk.kode}'),
                                   harga: produk.jual,
                                   isSelected: terpilih,
                                   isHabis: habis,

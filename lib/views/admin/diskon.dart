@@ -639,7 +639,7 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
         children: [
           // BAGIAN ATAS KARTU: Kode Voucher + Status Pill
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 13, 16, 11),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
             decoration: BoxDecoration(
               color: berlaku ? _orangeSoft : _iceBgLight.withValues(alpha: 0.65),
               borderRadius:
@@ -647,33 +647,39 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
             ),
             child: Row(
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _navyPrimary,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.local_offer_rounded,
-                          size: 13, color: Colors.white),
-                      const SizedBox(width: 6),
-                      Text(
-                        d.kodeVoucher,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
+                Flexible(
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _navyPrimary,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.local_offer_rounded,
+                            size: 13, color: Colors.white),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            d.kodeVoucher,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
                 InkWell(
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: d.kodeVoucher));
@@ -692,10 +698,10 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                         size: 15, color: Color(0xFF64748B)),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 4),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: badgeBg,
                     borderRadius: BorderRadius.circular(20),
@@ -711,11 +717,11 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                           shape: BoxShape.circle,
                         ),
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 4),
                       Text(
                         status,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           color: badgeText,
                         ),
@@ -838,61 +844,71 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
 
           // FOOTER AKSI: Toggle Aktif + Edit + Hapus
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 10, 8),
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Transform.scale(
-                  scale: 0.88,
-                  child: Switch(
-                    value: d.aktif,
-                    activeThumbColor: _orangeAccent,
-                    onChanged: (val) async {
-                      final db = await DatabaseService.instance.database;
-                      await _controller.ubahStatusAktif(db, d.id, val);
-                      await _muatData();
-                    },
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Transform.scale(
+                      scale: 0.85,
+                      child: Switch(
+                        value: d.aktif,
+                        activeThumbColor: _orangeAccent,
+                        onChanged: (val) async {
+                          final db = await DatabaseService.instance.database;
+                          await _controller.ubahStatusAktif(db, d.id, val);
+                          await _muatData();
+                        },
+                      ),
+                    ),
+                    Text(
+                      d.aktif ? 'Aktif' : 'Nonaktif',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: d.aktif
+                            ? const Color(0xFF0F172A)
+                            : const Color(0xFF94A3B8),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  d.aktif ? 'Aktif' : 'Nonaktif',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: d.aktif
-                        ? const Color(0xFF0F172A)
-                        : const Color(0xFF94A3B8),
-                  ),
-                ),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: () => _bukaFormDiskon(d),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _navyPrimary,
-                    side: const BorderSide(color: _iceBorder),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    minimumSize: const Size(0, 32),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                  ),
-                  icon: const Icon(Icons.edit_outlined, size: 15),
-                  label: const Text('Edit',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                ),
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: 'Hapus Voucher',
-                  onPressed: () => _konfirmasiHapus(d),
-                  style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xFFFEF2F2),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
-                    minimumSize: const Size(32, 32),
-                  ),
-                  icon: const Icon(Icons.delete_outline,
-                      size: 17, color: Color(0xFFDC2626)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _bukaFormDiskon(d),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _navyPrimary,
+                        side: const BorderSide(color: _iceBorder),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 6),
+                        minimumSize: const Size(0, 32),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 14),
+                      label: const Text('Edit',
+                          style: TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      tooltip: 'Hapus Voucher',
+                      onPressed: () => _konfirmasiHapus(d),
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFFFEF2F2),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
+                        minimumSize: const Size(32, 32),
+                        padding: EdgeInsets.zero,
+                      ),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 16, color: Color(0xFFDC2626)),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1141,18 +1157,35 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                             ),
                           ),
                         )
-                      : GridView.builder(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 410,
-                            mainAxisExtent: 278,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                          ),
-                          itemCount: listTampil.length,
-                          itemBuilder: (context, index) =>
-                              _buildVoucherCard(listTampil[index]),
+                      : LayoutBuilder(
+                          builder: (context, gridConstraints) {
+                            final isSatuKolom = gridConstraints.maxWidth < 620;
+                            if (isSatuKolom) {
+                              return ListView.separated(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                itemCount: listTampil.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 14),
+                                itemBuilder: (context, index) => SizedBox(
+                                  height: 278,
+                                  child: _buildVoucherCard(listTampil[index]),
+                                ),
+                              );
+                            }
+                            return GridView.builder(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              gridDelegate:
+                                  const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 410,
+                                mainAxisExtent: 278,
+                                mainAxisSpacing: 16,
+                                crossAxisSpacing: 16,
+                              ),
+                              itemCount: listTampil.length,
+                              itemBuilder: (context, index) =>
+                                  _buildVoucherCard(listTampil[index]),
+                            );
+                          },
                         ),
             ),
           ],

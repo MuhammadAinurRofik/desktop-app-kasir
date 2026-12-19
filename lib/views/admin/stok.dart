@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../controllers/resep_controller.dart';
 import '../../controllers/stok_controller.dart';
 import '../../models/kategori_model.dart';
+import '../../models/resep_model.dart';
 import '../../models/role_model.dart';
 import '../../models/stok_model.dart';
 import '../../models/user_model.dart';
@@ -20,8 +22,15 @@ class AdminStokView extends StatefulWidget {
 
 class _AdminStokViewState extends State<AdminStokView> {
   final StokController _stokController = StokController();
+  final ResepController _resepController = ResepController();
+
   List<StokModel> _semuaStok = [];
   List<KategoriModel> _daftarKategoriDb = [];
+  List<BahanBakuModel> _semuaBahanBaku = [];
+  Map<String, RingkasanBomProduk> _mapBomProduk = {};
+  bool _isModeKuliner = false;
+  int _tabKuliner = 0; // 0 = Produk Jual, 1 = Gudang Bahan Baku
+
   bool _isLoading = true;
   bool _tampilkanHargaModal = true;
   String _kataKunci = '';
@@ -101,6 +110,16 @@ class _AdminStokViewState extends State<AdminStokView> {
     setState(() => _isLoading = true);
     final dataStok = await _stokController.ambilSemuaStok();
     final dataKat = await _stokController.ambilSemuaKategori();
+    final modeKuliner = await _resepController.isModeKulinerAktif();
+
+    List<BahanBakuModel> listBahan = [];
+    Map<String, RingkasanBomProduk> mapBom = {};
+    if (modeKuliner) {
+      await _resepController.sinkronDariRiwayatPembelianLama();
+      listBahan = await _resepController.ambilSemuaBahanBaku();
+      mapBom = await _resepController.ambilSemuaRingkasanBom();
+    }
+
     if (!mounted) return;
 
     final listNamaKat = dataKat.map((e) => e.nama).toList();
@@ -112,6 +131,10 @@ class _AdminStokViewState extends State<AdminStokView> {
     setState(() {
       _semuaStok = dataStok;
       _daftarKategoriDb = dataKat;
+      _isModeKuliner = modeKuliner;
+      if (!modeKuliner) _tabKuliner = 0;
+      _semuaBahanBaku = listBahan;
+      _mapBomProduk = mapBom;
       _isLoading = false;
     });
   }
@@ -124,6 +147,11 @@ class _AdminStokViewState extends State<AdminStokView> {
       buffer.write(str[i]);
     }
     return 'Rp $buffer';
+  }
+
+  String _formatAngkaDesimal(double val) {
+    if (val == val.roundToDouble()) return val.toInt().toString();
+    return val.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
   }
 
   String get _tanggalHariIni {
@@ -139,7 +167,7 @@ class _AdminStokViewState extends State<AdminStokView> {
       _notifPesan = pesan;
       _notifIsError = isError;
     });
-    _notifTimer = Timer(const Duration(milliseconds: 3500), () {
+    _notifTimer = Timer(const Duration(milliseconds: 3800), () {
       if (mounted) {
         setState(() => _notifPesan = null);
       }
@@ -156,6 +184,16 @@ class _AdminStokViewState extends State<AdminStokView> {
           item.kategori == _kategoriTerpilih;
       return cocokKata && cocokKategori;
     }).toList();
+  }
+
+  List<BahanBakuModel> get _bahanBakuTersaring {
+    final q = _kataKunci.trim().toLowerCase();
+    if (q.isEmpty) return _semuaBahanBaku;
+    return _semuaBahanBaku
+        .where((b) =>
+            b.nama.toLowerCase().contains(q) ||
+            b.satuanTerkecil.toLowerCase().contains(q))
+        .toList();
   }
 
   Widget _buildThumbnailProduk(String? gambarPath, {double size = 42}) {
@@ -245,6 +283,708 @@ class _AdminStokViewState extends State<AdminStokView> {
 
     return const Icon(Icons.inventory_2_outlined,
         size: 24, color: Color(0xFF94A3B8));
+  }
+
+  // =========================================================================
+  // DIALOG TAMBAH / EDIT BAHAN BAKU GUDANG (MODE KULINER)
+  // =========================================================================
+  Future<void> _bukaDialogBahanBaku({BahanBakuModel? editBahan}) async {
+    if (!_bolehKelolaStok) return;
+    final isEdit = editBahan != null;
+    final namaCtrl = TextEditingController(text: editBahan?.nama ?? '');
+    final stokCtrl = TextEditingController(
+      text: editBahan != null
+          ? _formatAngkaDesimal(editBahan.stokTersedia)
+          : '1000',
+    );
+    final minCtrl = TextEditingController(
+      text: editBahan != null
+          ? _formatAngkaDesimal(editBahan.minStok)
+          : '500',
+    );
+    final hargaTotalCtrl = TextEditingController(
+      text: editBahan != null
+          ? (editBahan.stokTersedia * editBahan.hargaPerSatuan).round().toString()
+          : '',
+    );
+    String satuanTerpilih = editBahan?.satuanTerkecil ?? 'gram';
+    const opsiSatuanBahan = ['gram', 'ml', 'pcs', 'butir', 'porsi', 'lembar'];
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.soup_kitchen_outlined,
+                      size: 20, color: Color(0xFFF26E11)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    isEdit
+                        ? 'Edit Stok Bahan Baku'
+                        : 'Tambah Bahan Baku Dapur',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 430,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Gunakan satuan terkecil (gram / ml / pcs) agar mudah ditakar pada resep tiap porsi menu.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Nama Bahan Baku *',
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: namaCtrl,
+                      decoration: InputDecoration(
+                        hintText: 'Contoh: Beras Pandan, Telur Ayam, Susu UHT',
+                        isDense: true,
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Saldo Stok Tersedia',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: stokCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true),
+                                decoration: InputDecoration(
+                                  hintText: '10000',
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: 2,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Satuan Takar',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              DropdownButtonFormField<String>(
+                                initialValue:
+                                    opsiSatuanBahan.contains(satuanTerpilih)
+                                        ? satuanTerpilih
+                                        : 'gram',
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                items: opsiSatuanBahan
+                                    .map((s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s,
+                                            style:
+                                                const TextStyle(fontSize: 13))))
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setDialogState(() => satuanTerpilih = v);
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Total Nilai Beli Stok Ini (Rp)',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: hargaTotalCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  hintText: 'Misal: 140000 (untuk 10.000 gr)',
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Batas Min ($satuanTerpilih)',
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 6),
+                              TextField(
+                                controller: minCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal',
+                    style: TextStyle(color: Color(0xFF64748B))),
+              ),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  final nama = namaCtrl.text.trim();
+                  if (nama.isEmpty) return;
+
+                  final stokVal =
+                      double.tryParse(stokCtrl.text.replaceAll(',', '.')) ??
+                          0.0;
+                  final minVal =
+                      double.tryParse(minCtrl.text.replaceAll(',', '.')) ??
+                          0.0;
+                  final totalNilai =
+                      double.tryParse(hargaTotalCtrl.text.trim()) ?? 0.0;
+                  final hargaPerUnit =
+                      stokVal > 0 ? (totalNilai / stokVal) : (editBahan?.hargaPerSatuan ?? 0.0);
+
+                  await _resepController.simpanBahanBaku(
+                    BahanBakuModel(
+                      id: editBahan?.id ??
+                          'BHN-${DateTime.now().millisecondsSinceEpoch}',
+                      nama: nama,
+                      satuanTerkecil: satuanTerpilih,
+                      stokTersedia: stokVal,
+                      minStok: minVal,
+                      hargaPerSatuan: hargaPerUnit,
+                    ),
+                  );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  await _muatData();
+                  _tampilkanNotif(
+                      'Bahan baku "$nama" berhasil disimpan ke gudang.');
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF26E11),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.save_rounded, size: 17),
+                label: const Text('Simpan Bahan'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // =========================================================================
+  // DIALOG ATUR RESEP / BOM PER PRODUK (HITUNG HPP & PORSI SIAP JUAL)
+  // =========================================================================
+  Future<void> _bukaDialogResepProduk(StokModel produk) async {
+    if (!_bolehKelolaStok) return;
+    final bahanTersedia = await _resepController.ambilSemuaBahanBaku();
+    final ringkasanAwal =
+        await _resepController.hitungRingkasanBomProduk(produk.kode);
+
+    final List<KomposisiResepModel> daftarKomposisi =
+        List<KomposisiResepModel>.from(ringkasanAwal.komposisi);
+
+    BahanBakuModel? bahanDipilih =
+        bahanTersedia.isNotEmpty ? bahanTersedia.first : null;
+    final takaranCtrl = TextEditingController(text: '100');
+    String? pesanError;
+
+    if (!mounted) return;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          double totalHpp = 0.0;
+          int? minPorsi;
+          String? bahanPembatas;
+
+          for (final item in daftarKomposisi) {
+            totalHpp += item.biayaBahanPerPorsi;
+            final sanggup = item.maksimalPorsiDariBahanIni;
+            if (minPorsi == null || sanggup < minPorsi) {
+              minPorsi = sanggup;
+              bahanPembatas = item.namaBahan;
+            }
+          }
+
+          final hppBulat = totalHpp.round();
+          final porsiSiap = daftarKomposisi.isEmpty ? 0 : (minPorsi ?? 0);
+
+          return AlertDialog(
+            backgroundColor: Colors.white,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 8),
+            title: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE0F2FE),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.menu_book_rounded,
+                      size: 20, color: Color(0xFF0B4B6C)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Resep & Takaran Bahan • ${produk.nama}',
+                        style: const TextStyle(
+                            fontSize: 15.5, fontWeight: FontWeight.bold),
+                      ),
+                      const Text(
+                        'Sistem otomatis menghitung HPP & jumlah porsi siap jual dari sisa bahan baku.',
+                        style:
+                            TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(Icons.close,
+                      size: 20, color: Color(0xFF64748B)),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 580,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (pesanError != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Text(pesanError!,
+                            style: const TextStyle(
+                                fontSize: 12, color: Color(0xFFDC2626))),
+                      ),
+                    ],
+
+                    if (bahanTersedia.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFED7AA)),
+                        ),
+                        child: const Text(
+                          'Gudang Bahan Baku masih kosong. Catat belanja bahan baku dulu di menu "Pembelian & Supplier" atau tambah di tab "Gudang Bahan Baku".',
+                          style: TextStyle(
+                              fontSize: 12.5, color: Color(0xFF9A3412)),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 4,
+                              child: DropdownButtonFormField<BahanBakuModel>(
+                                initialValue: bahanDipilih,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: 'Pilih Bahan Baku',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                items: bahanTersedia
+                                    .map(
+                                      (b) => DropdownMenuItem(
+                                        value: b,
+                                        child: Text(
+                                          '${b.nama} (Stok: ${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil})',
+                                          style:
+                                              const TextStyle(fontSize: 12.5),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => bahanDipilih = val),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: takaranCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                        decimal: true),
+                                decoration: InputDecoration(
+                                  labelText:
+                                      'Takaran (${bahanDipilih?.satuanTerkecil ?? "gr"})',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              height: 42,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  if (bahanDipilih == null) return;
+                                  final takar = double.tryParse(takaranCtrl.text
+                                          .replaceAll(',', '.')) ??
+                                      0.0;
+                                  if (takar <= 0) {
+                                    setDialogState(() => pesanError =
+                                        'Takaran per porsi harus lebih dari 0.');
+                                    return;
+                                  }
+
+                                  final idxAda = daftarKomposisi.indexWhere(
+                                      (e) =>
+                                          e.bahanBakuId == bahanDipilih!.id);
+                                  final itemBaru = KomposisiResepModel(
+                                    kodeProduk: produk.kode,
+                                    bahanBakuId: bahanDipilih!.id,
+                                    namaBahan: bahanDipilih!.nama,
+                                    satuanTerkecil:
+                                        bahanDipilih!.satuanTerkecil,
+                                    takaranPerPorsi: takar,
+                                    hargaPerSatuan:
+                                        bahanDipilih!.hargaPerSatuan,
+                                    stokTersedia: bahanDipilih!.stokTersedia,
+                                  );
+
+                                  setDialogState(() {
+                                    pesanError = null;
+                                    if (idxAda >= 0) {
+                                      daftarKomposisi[idxAda] = itemBaru;
+                                    } else {
+                                      daftarKomposisi.add(itemBaru);
+                                    }
+                                  });
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0B4B6C),
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 17),
+                                label: const Text('Tambah',
+                                    style: TextStyle(fontSize: 12)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    const SizedBox(height: 14),
+
+                    const Text(
+                      'Komposisi Takaran untuk 1 Porsi Menu:',
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 6),
+
+                    if (daftarKomposisi.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: const Text(
+                          'Menu ini belum memiliki resep (memakai mode stok manual biasa). Tambahkan bahan baku di atas jika ingin stok & HPP dihitung otomatis.',
+                          textAlign: TextAlign.center,
+                          style:
+                              TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                        ),
+                      )
+                    else
+                      Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                        ),
+                        child: Column(
+                          children:
+                              List.generate(daftarKomposisi.length, (idx) {
+                            final item = daftarKomposisi[idx];
+                            return Column(
+                              children: [
+                                if (idx > 0)
+                                  const Divider(
+                                      height: 1, color: Color(0xFFF1F5F9)),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 9),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.namaBahan,
+                                              style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.bold),
+                                            ),
+                                            Text(
+                                              'Takaran: ${_formatAngkaDesimal(item.takaranPerPorsi)} ${item.satuanTerkecil} • Sisa gudang: ${_formatAngkaDesimal(item.stokTersedia)} ${item.satuanTerkecil} (cukup ${item.maksimalPorsiDariBahanIni} porsi)',
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF64748B)),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        _formatRupiah(
+                                            item.biayaBahanPerPorsi.round()),
+                                        style: const TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF0F172A)),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      IconButton(
+                                        onPressed: () {
+                                          setDialogState(() =>
+                                              daftarKomposisi.removeAt(idx));
+                                        },
+                                        icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 18,
+                                            color: Color(0xFFDC2626)),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          }),
+                        ),
+                      ),
+
+                    const SizedBox(height: 14),
+
+                    // KOTAK RINGKASAN HASIL KALKULASI OTOMATIS
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0FDF4),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFBBF7D0)),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Modal HPP Otomatis / Porsi',
+                                  style: TextStyle(
+                                      fontSize: 11.5, color: Color(0xFF166534)),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  daftarKomposisi.isEmpty
+                                      ? _formatRupiah(produk.modal)
+                                      : _formatRupiah(hppBulat),
+                                  style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF15803D)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                              width: 1,
+                              height: 36,
+                              color: const Color(0xFFBBF7D0)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Kapasitas Siap Jual Saat Ini',
+                                  style: TextStyle(
+                                      fontSize: 11.5, color: Color(0xFF166534)),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  daftarKomposisi.isEmpty
+                                      ? '${produk.stok} ${produk.satuan} (Manual)'
+                                      : '$porsiSiap ${produk.satuan}${bahanPembatas != null ? " (batas: $bahanPembatas)" : ""}',
+                                  style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0B4B6C)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Batal',
+                    style: TextStyle(color: Color(0xFF64748B))),
+              ),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  await _resepController.simpanResepProduk(
+                    kodeProduk: produk.kode,
+                    daftarBahan: daftarKomposisi,
+                  );
+
+                  // Jika memiliki resep, perbarui otomatis Modal (HPP) & Sisa Stok produk
+                  if (daftarKomposisi.isNotEmpty) {
+                    await _stokController.editStokBarang(
+                      itemLama: produk,
+                      nama: produk.nama,
+                      kategori: produk.kategori,
+                      satuan: produk.satuan,
+                      modal: hppBulat,
+                      jual: produk.jual,
+                      stok: porsiSiap,
+                      minStok: produk.minStok,
+                      gambarBaru: produk.gambar,
+                    );
+                  }
+
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  await _muatData();
+                  _tampilkanNotif(
+                    daftarKomposisi.isEmpty
+                        ? 'Resep untuk "${produk.nama}" dikosongkan (kembali ke stok manual).'
+                        : 'Resep "${produk.nama}" disimpan • HPP ${_formatRupiah(hppBulat)} • Siap $porsiSiap ${produk.satuan}.',
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF0B4B6C),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: const Text('Simpan Resep'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _bukaDialogKelolaKategori() async {
@@ -828,7 +1568,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                         enabled: !sedangMenyimpan,
                         decoration: InputDecoration(
                           hintText:
-                              'Contoh: Kopi Susu Botol 250ml / Oli Matic',
+                              'Contoh: Nasi Goreng Spesial / Kopi Susu',
                           hintStyle: const TextStyle(
                               fontSize: 12.5, color: Color(0xFF94A3B8)),
                           border: OutlineInputBorder(
@@ -931,7 +1671,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                     enabled: !sedangMenyimpan,
                                     keyboardType: TextInputType.number,
                                     decoration: InputDecoration(
-                                      hintText: '12000',
+                                      hintText: '8000',
                                       border: OutlineInputBorder(
                                           borderRadius:
                                               BorderRadius.circular(10)),
@@ -959,7 +1699,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   enabled: !sedangMenyimpan,
                                   keyboardType: TextInputType.number,
                                   decoration: InputDecoration(
-                                    hintText: '18000',
+                                    hintText: '15000',
                                     border: OutlineInputBorder(
                                         borderRadius:
                                             BorderRadius.circular(10)),
@@ -1123,6 +1863,12 @@ class _AdminStokViewState extends State<AdminStokView> {
 
   Widget _buildMobileProductCard(StokModel item) {
     final showModalCols = _bolehLihatModal && _tampilkanHargaModal;
+    final bom = _isModeKuliner ? _mapBomProduk[item.kode] : null;
+    final punyaResep = bom != null && bom.punyaResep;
+    final modalEfektif = punyaResep ? bom.hppOtomatis : item.modal;
+    final stokEfektif = punyaResep ? bom.porsiSiapJual : item.stok;
+    final marginEfektif = item.jual - modalEfektif;
+    final kritisEfektif = stokEfektif <= item.minStok;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1183,23 +1929,23 @@ class _AdminStokViewState extends State<AdminStokView> {
                             ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                          ),
-                          child: Text(
-                            item.kategori.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF475569),
+                        if (punyaResep)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE0F2FE),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: const Text(
+                              'RESEP BOM',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF0284C7),
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ],
@@ -1210,17 +1956,17 @@ class _AdminStokViewState extends State<AdminStokView> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: item.isKritis
+                  color: kritisEfektif
                       ? const Color(0xFFFEE2E2)
                       : const Color(0xFFD1FAE5),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '${item.stok} ${item.satuan}',
+                  '$stokEfektif ${item.satuan}',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
-                    color: item.isKritis
+                    color: kritisEfektif
                         ? const Color(0xFFDC2626)
                         : const Color(0xFF059669),
                   ),
@@ -1263,12 +2009,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Modal (HPP)',
-                            style: TextStyle(
+                        Text(punyaResep ? 'HPP Resep' : 'Modal (HPP)',
+                            style: const TextStyle(
                                 fontSize: 10.5, color: Color(0xFF64748B))),
                         const SizedBox(height: 2),
                         Text(
-                          _formatRupiah(item.modal),
+                          _formatRupiah(modalEfektif),
                           style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
@@ -1286,7 +2032,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                 fontSize: 10.5, color: Color(0xFF64748B))),
                         const SizedBox(height: 2),
                         Text(
-                          '+${_formatRupiah(item.margin)}',
+                          '+${_formatRupiah(marginEfektif)}',
                           style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
@@ -1304,52 +2050,54 @@ class _AdminStokViewState extends State<AdminStokView> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 36,
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          _bukaDialogUbahStok(item, isTambah: true),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF059669),
-                        side: const BorderSide(color: Color(0xFFA7F3D0)),
-                        backgroundColor:
-                            const Color(0xFFECFDF5).withValues(alpha: 0.5),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
+                if (_isModeKuliner) ...[
+                  Expanded(
+                    child: SizedBox(
+                      height: 36,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _bukaDialogResepProduk(item),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF0B4B6C),
+                          side: const BorderSide(color: Color(0xFFBAE6FD)),
+                          backgroundColor: const Color(0xFFF0F9FF),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.menu_book_rounded, size: 15),
+                        label: Text(punyaResep ? 'Edit Resep' : 'Atur Resep',
+                            style: const TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.bold)),
                       ),
-                      icon: const Icon(Icons.add_rounded, size: 16),
-                      label: const Text('Stok',
-                          style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SizedBox(
-                    height: 36,
-                    child: OutlinedButton.icon(
-                      onPressed: () =>
-                          _bukaDialogUbahStok(item, isTambah: false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFDC2626),
-                        side: const BorderSide(color: Color(0xFFFECACA)),
-                        backgroundColor:
-                            const Color(0xFFFEF2F2).withValues(alpha: 0.5),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
+                  const SizedBox(width: 8),
+                ],
+                if (!punyaResep) ...[
+                  Expanded(
+                    child: SizedBox(
+                      height: 36,
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            _bukaDialogUbahStok(item, isTambah: true),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF059669),
+                          side: const BorderSide(color: Color(0xFFA7F3D0)),
+                          backgroundColor:
+                              const Color(0xFFECFDF5).withValues(alpha: 0.5),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.add_rounded, size: 16),
+                        label: const Text('Stok',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold)),
                       ),
-                      icon: const Icon(Icons.remove_rounded, size: 16),
-                      label: const Text('Stok',
-                          style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.bold)),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                ],
                 SizedBox(
                   width: 38,
                   height: 36,
@@ -1391,6 +2139,238 @@ class _AdminStokViewState extends State<AdminStokView> {
     );
   }
 
+  Widget _buildTabKulinerSelector() {
+    if (!_isModeKuliner) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _tabKuliner = 0),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: _tabKuliner == 0
+                    ? const Color(0xFF0B4B6C)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.restaurant_menu_rounded,
+                      size: 16,
+                      color: _tabKuliner == 0
+                          ? Colors.white
+                          : const Color(0xFF475569)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Menu & Produk Jual (${_semuaStok.length})',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: _tabKuliner == 0
+                          ? Colors.white
+                          : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          InkWell(
+            onTap: () => setState(() => _tabKuliner = 1),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(
+                color: _tabKuliner == 1
+                    ? const Color(0xFFF26E11)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.soup_kitchen_rounded,
+                      size: 16,
+                      color: _tabKuliner == 1
+                          ? Colors.white
+                          : const Color(0xFF475569)),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Gudang Bahan Baku (${_semuaBahanBaku.length})',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: _tabKuliner == 1
+                          ? Colors.white
+                          : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDaftarBahanBakuPanel({required bool isScrollable}) {
+    final listBahan = _bahanBakuTersaring;
+    if (listBahan.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(Icons.soup_kitchen_outlined,
+                    size: 28, color: Color(0xFFF26E11)),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Gudang Bahan Baku Masih Kosong',
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0A0A0A)),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Catat belanja bahan baku di menu "Pembelian & Supplier" atau klik "+ Bahan Baku" untuk mengisi saldo gudang.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      shrinkWrap: !isScrollable,
+      physics: isScrollable
+          ? const AlwaysScrollableScrollPhysics()
+          : const NeverScrollableScrollPhysics(),
+      itemCount: listBahan.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) {
+        final b = listBahan[index];
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: b.isKritis
+                  ? const Color(0xFFFCA5A5)
+                  : const Color(0xFFE2E8F0),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: b.isKritis
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.scale_outlined,
+                  size: 20,
+                  color: b.isKritis
+                      ? const Color(0xFFDC2626)
+                      : const Color(0xFFF26E11),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      b.nama,
+                      style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Harga Modal: ${_formatRupiah(b.hargaPerSatuan.round())} / ${b.satuanTerkecil}  •  Nilai Aset Sisa: ${_formatRupiah(b.nilaiAsetTersisa)}',
+                      style: const TextStyle(
+                          fontSize: 11.5, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: b.isKritis
+                      ? const Color(0xFFFEE2E2)
+                      : const Color(0xFFD1FAE5),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: b.isKritis
+                        ? const Color(0xFFDC2626)
+                        : const Color(0xFF059669),
+                  ),
+                ),
+              ),
+              if (_bolehKelolaStok) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Edit Bahan Baku',
+                  onPressed: () => _bukaDialogBahanBaku(editBahan: b),
+                  icon: const Icon(Icons.edit_outlined,
+                      size: 18, color: Color(0xFF0B4B6C)),
+                ),
+                IconButton(
+                  tooltip: 'Hapus Bahan Baku',
+                  onPressed: () async {
+                    await _resepController.hapusBahanBaku(b.id);
+                    await _muatData();
+                    _tampilkanNotif('Bahan baku "${b.nama}" dihapus.',
+                        isError: true);
+                  },
+                  icon: const Icon(Icons.delete_outline_rounded,
+                      size: 18, color: Color(0xFF94A3B8)),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final listTampil = _stokTersaring;
@@ -1399,7 +2379,7 @@ class _AdminStokViewState extends State<AdminStokView> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 820;
+        final isCompact = constraints.maxWidth < 940;
 
         final searchField = SizedBox(
           height: 42,
@@ -1407,7 +2387,9 @@ class _AdminStokViewState extends State<AdminStokView> {
             onChanged: (val) => setState(() => _kataKunci = val),
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Cari nama produk, merk, atau kode...',
+              hintText: _tabKuliner == 1
+                  ? 'Cari nama bahan baku...'
+                  : 'Cari nama produk, merk, atau kode...',
               hintStyle:
                   const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
               prefixIcon:
@@ -1507,9 +2489,13 @@ class _AdminStokViewState extends State<AdminStokView> {
         final btnTambahProduk = SizedBox(
           height: 42,
           child: ElevatedButton.icon(
-            onPressed: () => _bukaModalFormProduk(),
+            onPressed: _tabKuliner == 1
+                ? () => _bukaDialogBahanBaku()
+                : () => _bukaModalFormProduk(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: _tabKuliner == 1
+                  ? const Color(0xFFF26E11)
+                  : const Color(0xFF4F46E5),
               foregroundColor: Colors.white,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1517,9 +2503,10 @@ class _AdminStokViewState extends State<AdminStokView> {
                   borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(Icons.add_circle_outline, size: 18),
-            label: const Text(
-              'Tambah produk',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            label: Text(
+              _tabKuliner == 1 ? 'Tambah bahan baku' : 'Tambah produk',
+              style:
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
             ),
           ),
         );
@@ -1618,6 +2605,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                 ),
 
                 const SizedBox(height: 14),
+                _buildTabKulinerSelector(),
 
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -1636,19 +2624,21 @@ class _AdminStokViewState extends State<AdminStokView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       searchField,
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(child: dropdownKategori),
-                          if (_bolehKelolaStok) ...[
-                            const SizedBox(width: 8),
-                            btnKategori,
-                          ],
-                        ],
-                      ),
-                      if (_bolehLihatModal) ...[
+                      if (_tabKuliner == 0) ...[
                         const SizedBox(height: 10),
-                        btnToggleModal,
+                        Row(
+                          children: [
+                            Expanded(child: dropdownKategori),
+                            if (_bolehKelolaStok) ...[
+                              const SizedBox(width: 8),
+                              btnKategori,
+                            ],
+                          ],
+                        ),
+                        if (_bolehLihatModal) ...[
+                          const SizedBox(height: 10),
+                          btnToggleModal,
+                        ],
                       ],
                       if (_bolehKelolaStok) ...[
                         const SizedBox(height: 10),
@@ -1665,6 +2655,15 @@ class _AdminStokViewState extends State<AdminStokView> {
                   const Padding(
                     padding: EdgeInsets.all(32),
                     child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_tabKuliner == 1)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: _buildDaftarBahanBakuPanel(isScrollable: false),
                   )
                 else if (listTampil.isEmpty)
                   Container(
@@ -1765,7 +2764,11 @@ class _AdminStokViewState extends State<AdminStokView> {
                   ],
                 ),
 
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _buildTabKulinerSelector(),
+                ),
 
                 Container(
                   padding:
@@ -1784,15 +2787,17 @@ class _AdminStokViewState extends State<AdminStokView> {
                   child: Row(
                     children: [
                       Expanded(child: searchField),
-                      const SizedBox(width: 12),
-                      dropdownKategori,
-                      if (_bolehKelolaStok) ...[
-                        const SizedBox(width: 10),
-                        btnKategori,
-                      ],
-                      if (_bolehLihatModal) ...[
-                        const SizedBox(width: 10),
-                        btnToggleModal,
+                      if (_tabKuliner == 0) ...[
+                        const SizedBox(width: 12),
+                        dropdownKategori,
+                        if (_bolehKelolaStok) ...[
+                          const SizedBox(width: 10),
+                          btnKategori,
+                        ],
+                        if (_bolehLihatModal) ...[
+                          const SizedBox(width: 10),
+                          btnToggleModal,
+                        ],
                       ],
                       if (_bolehKelolaStok) ...[
                         const SizedBox(width: 10),
@@ -1820,558 +2825,700 @@ class _AdminStokViewState extends State<AdminStokView> {
                       ],
                     ),
                     clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      children: [
-                        Container(
-                          color: const Color(0xFFF8FAFC),
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 14, horizontal: 18),
-                          child: Row(
+                    child: _tabKuliner == 1
+                        ? (_isLoading
+                            ? const Center(child: CircularProgressIndicator())
+                            : _buildDaftarBahanBakuPanel(isScrollable: true))
+                        : Column(
                             children: [
-                              const Expanded(
-                                flex: 4,
-                                child: Text(
-                                  'PRODUK & KODE',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.3,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                              ),
-                              const Expanded(
-                                flex: 3,
-                                child: Center(
-                                  child: Text(
-                                    'KATEGORI',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.3,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (showModalCols)
-                                const Expanded(
-                                  flex: 2,
-                                  child: Center(
-                                    child: Text(
-                                      'MODAL (HPP)',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.3,
-                                        color: Color(0xFF475569),
+                              Container(
+                                color: const Color(0xFFF8FAFC),
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: 14, horizontal: 18),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        'PRODUK & KODE',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 0.3,
+                                          color: Color(0xFF475569),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              const Expanded(
-                                flex: 2,
-                                child: Center(
-                                  child: Text(
-                                    'HARGA JUAL',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.3,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (showModalCols)
-                                const Expanded(
-                                  flex: 2,
-                                  child: Center(
-                                    child: Text(
-                                      'MARGIN',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.3,
-                                        color: Color(0xFF475569),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              const Expanded(
-                                flex: 2,
-                                child: Center(
-                                  child: Text(
-                                    'SISA STOK',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: 0.3,
-                                      color: Color(0xFF475569),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (_bolehKelolaStok)
-                                const Expanded(
-                                  flex: 3,
-                                  child: Center(
-                                    child: Text(
-                                      'AKSI',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 0.3,
-                                        color: Color(0xFF475569),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1, color: Color(0xFFE2E8F0)),
-
-                        Expanded(
-                          child: _isLoading
-                              ? const Center(child: CircularProgressIndicator())
-                              : listTampil.isEmpty
-                                  ? Center(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 56,
-                                            height: 56,
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFFF1F5F9),
-                                              borderRadius:
-                                                  BorderRadius.circular(14),
-                                            ),
-                                            child: const Icon(
-                                                Icons.inventory_2_outlined,
-                                                size: 28,
-                                                color: Color(0xFF64748B)),
+                                    const Expanded(
+                                      flex: 3,
+                                      child: Center(
+                                        child: Text(
+                                          'KATEGORI / RESEP',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.3,
+                                            color: Color(0xFF475569),
                                           ),
-                                          const SizedBox(height: 14),
-                                          const Text(
-                                            'Belum Ada Data Produk',
+                                        ),
+                                      ),
+                                    ),
+                                    if (showModalCols)
+                                      const Expanded(
+                                        flex: 2,
+                                        child: Center(
+                                          child: Text(
+                                            'MODAL (HPP)',
+                                            textAlign: TextAlign.center,
                                             style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.bold,
-                                                color: Color(0xFF0A0A0A)),
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.3,
+                                              color: Color(0xFF475569),
+                                            ),
                                           ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            _bolehKelolaStok
-                                                ? 'Klik tombol "Tambah produk" di kanan atas untuk mulai menginput inventaris.'
-                                                : 'Belum ada data produk yang terdaftar di inventaris.',
-                                            style: const TextStyle(
-                                                fontSize: 12.5,
-                                                color: Color(0xFF64748B)),
-                                          ),
-                                        ],
+                                        ),
                                       ),
-                                    )
-                                  : ListView.separated(
-                                      itemCount: listTampil.length,
-                                      separatorBuilder: (_, _) => const Divider(
-                                          height: 1, color: Color(0xFFF1F5F9)),
-                                      itemBuilder: (context, index) {
-                                        final item = listTampil[index];
-                                        return Material(
-                                          color: Colors.white,
-                                          child: InkWell(
-                                            onTap: _bolehKelolaStok
-                                                ? () => _bukaModalFormProduk(
-                                                    itemEdit: item)
-                                                : null,
-                                            hoverColor:
-                                                const Color(0xFFF8FAFC),
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      vertical: 12,
-                                                      horizontal: 18),
-                                              child: Row(
-                                                children: [
-                                                  Expanded(
-                                                    flex: 4,
+                                    const Expanded(
+                                      flex: 2,
+                                      child: Center(
+                                        child: Text(
+                                          'HARGA JUAL',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.3,
+                                            color: Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (showModalCols)
+                                      const Expanded(
+                                        flex: 2,
+                                        child: Center(
+                                          child: Text(
+                                            'MARGIN',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.3,
+                                              color: Color(0xFF475569),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    const Expanded(
+                                      flex: 2,
+                                      child: Center(
+                                        child: Text(
+                                          'SISA / SIAP JUAL',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 0.3,
+                                            color: Color(0xFF475569),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (_bolehKelolaStok)
+                                      const Expanded(
+                                        flex: 4,
+                                        child: Center(
+                                          child: Text(
+                                            'AKSI',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 0.3,
+                                              color: Color(0xFF475569),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const Divider(
+                                  height: 1, color: Color(0xFFE2E8F0)),
+                              Expanded(
+                                child: _isLoading
+                                    ? const Center(
+                                        child: CircularProgressIndicator())
+                                    : listTampil.isEmpty
+                                        ? Center(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Container(
+                                                  width: 56,
+                                                  height: 56,
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xFFF1F5F9),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            14),
+                                                  ),
+                                                  child: const Icon(
+                                                      Icons
+                                                          .inventory_2_outlined,
+                                                      size: 28,
+                                                      color: Color(0xFF64748B)),
+                                                ),
+                                                const SizedBox(height: 14),
+                                                const Text(
+                                                  'Belum Ada Data Produk',
+                                                  style: TextStyle(
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: Color(0xFF0A0A0A)),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  _bolehKelolaStok
+                                                      ? 'Klik tombol "Tambah produk" di kanan atas untuk mulai menginput inventaris.'
+                                                      : 'Belum ada data produk yang terdaftar di inventaris.',
+                                                  style: const TextStyle(
+                                                      fontSize: 12.5,
+                                                      color: Color(0xFF64748B)),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                        : ListView.separated(
+                                            itemCount: listTampil.length,
+                                            separatorBuilder: (_, _) =>
+                                                const Divider(
+                                                    height: 1,
+                                                    color: Color(0xFFF1F5F9)),
+                                            itemBuilder: (context, index) {
+                                              final item = listTampil[index];
+                                              final bom = _isModeKuliner
+                                                  ? _mapBomProduk[item.kode]
+                                                  : null;
+                                              final punyaResep = bom != null &&
+                                                  bom.punyaResep;
+                                              final modalEfektif = punyaResep
+                                                  ? bom.hppOtomatis
+                                                  : item.modal;
+                                              final stokEfektif = punyaResep
+                                                  ? bom.porsiSiapJual
+                                                  : item.stok;
+                                              final marginEfektif =
+                                                  item.jual - modalEfektif;
+                                              final kritisEfektif =
+                                                  stokEfektif <= item.minStok;
+
+                                              return Material(
+                                                color: Colors.white,
+                                                child: InkWell(
+                                                  onTap: _bolehKelolaStok
+                                                      ? () =>
+                                                          _bukaModalFormProduk(
+                                                              itemEdit: item)
+                                                      : null,
+                                                  hoverColor:
+                                                      const Color(0xFFF8FAFC),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        vertical: 12,
+                                                        horizontal: 18),
                                                     child: Row(
                                                       children: [
-                                                        _buildThumbnailProduk(
-                                                            item.gambar),
-                                                        const SizedBox(
-                                                            width: 10),
                                                         Expanded(
-                                                          child: Column(
-                                                            crossAxisAlignment:
-                                                                CrossAxisAlignment
-                                                                    .start,
+                                                          flex: 4,
+                                                          child: Row(
                                                             children: [
-                                                              Text(
-                                                                item.nama,
+                                                              _buildThumbnailProduk(
+                                                                  item.gambar),
+                                                              const SizedBox(
+                                                                  width: 10),
+                                                              Expanded(
+                                                                child: Column(
+                                                                  crossAxisAlignment:
+                                                                      CrossAxisAlignment
+                                                                          .start,
+                                                                  children: [
+                                                                    Text(
+                                                                      item.nama,
+                                                                      maxLines:
+                                                                          1,
+                                                                      overflow:
+                                                                          TextOverflow
+                                                                              .ellipsis,
+                                                                      style:
+                                                                          const TextStyle(
+                                                                        fontSize:
+                                                                            13,
+                                                                        fontWeight:
+                                                                            FontWeight.bold,
+                                                                        color: Color(
+                                                                            0xFF0F172A),
+                                                                      ),
+                                                                    ),
+                                                                    const SizedBox(
+                                                                        height:
+                                                                            4),
+                                                                    Container(
+                                                                      padding: const EdgeInsets
+                                                                          .symmetric(
+                                                                          horizontal:
+                                                                              6,
+                                                                          vertical:
+                                                                              2),
+                                                                      decoration:
+                                                                          BoxDecoration(
+                                                                        color: const Color(
+                                                                            0xFFF1F5F9),
+                                                                        borderRadius:
+                                                                            BorderRadius.circular(4),
+                                                                      ),
+                                                                      child:
+                                                                          Text(
+                                                                        item.kode,
+                                                                        style:
+                                                                            const TextStyle(
+                                                                          fontSize:
+                                                                              10.5,
+                                                                          fontFamily:
+                                                                              'monospace',
+                                                                          fontWeight:
+                                                                              FontWeight.w600,
+                                                                          color:
+                                                                              Color(0xFF64748B),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        Expanded(
+                                                          flex: 3,
+                                                          child: Column(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Container(
+                                                                margin: const EdgeInsets
+                                                                    .symmetric(
+                                                                    horizontal:
+                                                                        4),
+                                                                padding: const EdgeInsets
+                                                                    .symmetric(
+                                                                    horizontal:
+                                                                        8,
+                                                                    vertical:
+                                                                        4),
+                                                                decoration:
+                                                                    BoxDecoration(
+                                                                  color: const Color(
+                                                                      0xFFF8FAFC),
+                                                                  borderRadius:
+                                                                      BorderRadius
+                                                                          .circular(
+                                                                              6),
+                                                                  border: Border.all(
+                                                                      color: const Color(
+                                                                          0xFFE2E8F0)),
+                                                                ),
+                                                                child: Text(
+                                                                  item.kategori
+                                                                      .toUpperCase(),
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  textAlign:
+                                                                      TextAlign
+                                                                          .center,
+                                                                  style:
+                                                                      const TextStyle(
+                                                                    fontSize:
+                                                                        10.5,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color: Color(
+                                                                        0xFF475569),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              if (punyaResep) ...[
+                                                                const SizedBox(
+                                                                    height: 4),
+                                                                Container(
+                                                                  padding: const EdgeInsets
+                                                                      .symmetric(
+                                                                      horizontal:
+                                                                          7,
+                                                                      vertical:
+                                                                          2),
+                                                                  decoration:
+                                                                      BoxDecoration(
+                                                                    color: const Color(
+                                                                        0xFFE0F2FE),
+                                                                    borderRadius:
+                                                                        BorderRadius.circular(
+                                                                            5),
+                                                                  ),
+                                                                  child: Text(
+                                                                    'BOM • ${bom.komposisi.length} bahan',
+                                                                    style:
+                                                                        const TextStyle(
+                                                                      fontSize:
+                                                                          9.5,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                      color: Color(
+                                                                          0xFF0284C7),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        if (showModalCols)
+                                                          Expanded(
+                                                            flex: 2,
+                                                            child: Center(
+                                                              child: Text(
+                                                                _formatRupiah(
+                                                                    modalEfektif),
                                                                 maxLines: 1,
                                                                 overflow:
                                                                     TextOverflow
                                                                         .ellipsis,
                                                                 style:
                                                                     const TextStyle(
-                                                                  fontSize: 13,
+                                                                  fontSize:
+                                                                      12.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color: Color(
+                                                                      0xFF334155),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        Expanded(
+                                                          flex: 2,
+                                                          child: Center(
+                                                            child: Text(
+                                                              _formatRupiah(
+                                                                  item.jual),
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontSize: 13,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                color: Color(
+                                                                    0xFF0F172A),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        if (showModalCols)
+                                                          Expanded(
+                                                            flex: 2,
+                                                            child: Center(
+                                                              child: Text(
+                                                                '+${_formatRupiah(marginEfektif)}',
+                                                                maxLines: 1,
+                                                                overflow:
+                                                                    TextOverflow
+                                                                        .ellipsis,
+                                                                style:
+                                                                    const TextStyle(
+                                                                  fontSize:
+                                                                      12.5,
                                                                   fontWeight:
                                                                       FontWeight
                                                                           .bold,
                                                                   color: Color(
-                                                                      0xFF0F172A),
+                                                                      0xFF059669),
                                                                 ),
                                                               ),
-                                                              const SizedBox(
-                                                                  height: 4),
+                                                            ),
+                                                          ),
+                                                        Expanded(
+                                                          flex: 2,
+                                                          child: Column(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
                                                               Container(
                                                                 padding: const EdgeInsets
                                                                     .symmetric(
                                                                     horizontal:
-                                                                        6,
+                                                                        10,
                                                                     vertical:
-                                                                        2),
+                                                                        4),
                                                                 decoration:
                                                                     BoxDecoration(
-                                                                  color: const Color(
-                                                                      0xFFF1F5F9),
+                                                                  color: kritisEfektif
+                                                                      ? const Color(
+                                                                          0xFFFEE2E2)
+                                                                      : const Color(
+                                                                          0xFFD1FAE5),
                                                                   borderRadius:
                                                                       BorderRadius
                                                                           .circular(
-                                                                              4),
+                                                                              20),
                                                                 ),
                                                                 child: Text(
-                                                                  item.kode,
+                                                                  '$stokEfektif ${item.satuan}',
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
                                                                   style:
-                                                                      const TextStyle(
+                                                                      TextStyle(
                                                                     fontSize:
-                                                                        10.5,
-                                                                    fontFamily:
-                                                                        'monospace',
+                                                                        11.5,
                                                                     fontWeight:
                                                                         FontWeight
-                                                                            .w600,
-                                                                    color: Color(
-                                                                        0xFF64748B),
+                                                                            .bold,
+                                                                    color: kritisEfektif
+                                                                        ? const Color(
+                                                                            0xFFDC2626)
+                                                                        : const Color(
+                                                                            0xFF059669),
                                                                   ),
                                                                 ),
                                                               ),
+                                                              if (punyaResep &&
+                                                                  bom.bahanPembatas !=
+                                                                      null) ...[
+                                                                const SizedBox(
+                                                                    height: 3),
+                                                                Text(
+                                                                  'Dari ${bom.bahanPembatas}',
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: const TextStyle(
+                                                                      fontSize:
+                                                                          9.5,
+                                                                      color: Color(
+                                                                          0xFF64748B)),
+                                                                ),
+                                                              ],
                                                             ],
                                                           ),
                                                         ),
+                                                        if (_bolehKelolaStok)
+                                                          Expanded(
+                                                            flex: 4,
+                                                            child: Wrap(
+                                                              alignment:
+                                                                  WrapAlignment
+                                                                      .center,
+                                                              crossAxisAlignment:
+                                                                  WrapCrossAlignment
+                                                                      .center,
+                                                              spacing: 4,
+                                                              runSpacing: 4,
+                                                              children: [
+                                                                if (_isModeKuliner)
+                                                                  Tooltip(
+                                                                    message:
+                                                                        'Atur Resep / Takaran Bahan Baku (BOM)',
+                                                                    child:
+                                                                        InkWell(
+                                                                      onTap: () =>
+                                                                          _bukaDialogResepProduk(
+                                                                              item),
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                              8),
+                                                                      child:
+                                                                          Container(
+                                                                        padding: const EdgeInsets
+                                                                            .symmetric(
+                                                                            horizontal:
+                                                                                7,
+                                                                            vertical:
+                                                                                5),
+                                                                        decoration:
+                                                                            BoxDecoration(
+                                                                          color: punyaResep
+                                                                              ? const Color(0xFF0B4B6C)
+                                                                              : const Color(0xFFF0F9FF),
+                                                                          borderRadius:
+                                                                              BorderRadius.circular(8),
+                                                                          border: Border.all(
+                                                                              color: const Color(0xFFBAE6FD)),
+                                                                        ),
+                                                                        child:
+                                                                            Row(
+                                                                          mainAxisSize:
+                                                                              MainAxisSize.min,
+                                                                          children: [
+                                                                            Icon(
+                                                                              Icons.menu_book_rounded,
+                                                                              size: 13,
+                                                                              color: punyaResep ? Colors.white : const Color(0xFF0B4B6C),
+                                                                            ),
+                                                                            const SizedBox(width: 3),
+                                                                            Text(
+                                                                              'Resep',
+                                                                              style: TextStyle(
+                                                                                fontSize: 10.5,
+                                                                                fontWeight: FontWeight.bold,
+                                                                                color: punyaResep ? Colors.white : const Color(0xFF0B4B6C),
+                                                                              ),
+                                                                            ),
+                                                                          ],
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                if (!punyaResep)
+                                                                  Container(
+                                                                    decoration:
+                                                                        BoxDecoration(
+                                                                      color: Colors
+                                                                          .white,
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                              8),
+                                                                      border: Border.all(
+                                                                          color: const Color(
+                                                                              0xFFCBD5E1)),
+                                                                    ),
+                                                                    clipBehavior:
+                                                                        Clip.antiAlias,
+                                                                    child: Row(
+                                                                      mainAxisSize:
+                                                                          MainAxisSize
+                                                                              .min,
+                                                                      children: [
+                                                                        InkWell(
+                                                                          onTap: () => _bukaDialogUbahStok(
+                                                                              item,
+                                                                              isTambah: true),
+                                                                          child: const Padding(
+                                                                            padding: EdgeInsets.symmetric(
+                                                                                horizontal: 6,
+                                                                                vertical: 4),
+                                                                            child: Text(
+                                                                              '+Stok',
+                                                                              style: TextStyle(
+                                                                                fontSize: 9.5,
+                                                                                fontWeight: FontWeight.bold,
+                                                                                color: Color(0xFF059669),
+                                                                              ),
+                                                                            ),
+                                                                          ),
+                                                                        ),
+                                                                        Container(
+                                                                          width:
+                                                                              1,
+                                                                          height:
+                                                                              20,
+                                                                          color: const Color(
+                                                                              0xFFE2E8F0),
+                                                                        ),
+                                                                        InkWell(
+                                                                          onTap: () => _bukaDialogUbahStok(
+                                                                              item,
+                                                                              isTambah: false),
+                                                                          child: const Padding(
+                                                                            padding: EdgeInsets.symmetric(
+                                                                                horizontal: 6,
+                                                                                vertical: 4),
+                                                                            child: Text(
+                                                                              '-Stok',
+                                                                              style: TextStyle(
+                                                                                fontSize: 9.5,
+                                                                                fontWeight: FontWeight.bold,
+                                                                                color: Color(0xFFDC2626),
+                                                                              ),
+                                                                            ),
+                                                                          ),
+                                                                        ),
+                                                                      ],
+                                                                    ),
+                                                                  ),
+                                                                IconButton(
+                                                                  tooltip:
+                                                                      'Edit Produk',
+                                                                  padding:
+                                                                      EdgeInsets
+                                                                          .zero,
+                                                                  constraints:
+                                                                      const BoxConstraints(
+                                                                          minWidth:
+                                                                              24,
+                                                                          minHeight:
+                                                                              24),
+                                                                  onPressed: () =>
+                                                                      _bukaModalFormProduk(
+                                                                          itemEdit:
+                                                                              item),
+                                                                  icon: const Icon(
+                                                                      Icons
+                                                                          .edit_outlined,
+                                                                      size: 16,
+                                                                      color: Color(
+                                                                          0xFF4F46E5)),
+                                                                ),
+                                                                IconButton(
+                                                                  tooltip:
+                                                                      'Hapus Produk',
+                                                                  padding:
+                                                                      EdgeInsets
+                                                                          .zero,
+                                                                  constraints:
+                                                                      const BoxConstraints(
+                                                                          minWidth:
+                                                                              24,
+                                                                          minHeight:
+                                                                              24),
+                                                                  onPressed: () =>
+                                                                      _konfirmasiHapusProduk(
+                                                                          item),
+                                                                  icon: const Icon(
+                                                                      Icons
+                                                                          .delete_outline_rounded,
+                                                                      size: 16,
+                                                                      color: Color(
+                                                                          0xFF94A3B8)),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
                                                       ],
                                                     ),
                                                   ),
-                                                  Expanded(
-                                                    flex: 3,
-                                                    child: Center(
-                                                      child: Container(
-                                                        margin: const EdgeInsets
-                                                            .symmetric(
-                                                            horizontal: 4),
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                                horizontal: 8,
-                                                                vertical: 4),
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: const Color(
-                                                              0xFFF8FAFC),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(6),
-                                                          border: Border.all(
-                                                              color: const Color(
-                                                                  0xFFE2E8F0)),
-                                                        ),
-                                                        child: Text(
-                                                          item.kategori
-                                                              .toUpperCase(),
-                                                          maxLines: 2,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          textAlign:
-                                                              TextAlign.center,
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 10.5,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            letterSpacing: 0.2,
-                                                            color: Color(
-                                                                0xFF475569),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  if (showModalCols)
-                                                    Expanded(
-                                                      flex: 2,
-                                                      child: Center(
-                                                        child: Text(
-                                                          _formatRupiah(
-                                                              item.modal),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 12.5,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: Color(
-                                                                0xFF334155),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  Expanded(
-                                                    flex: 2,
-                                                    child: Center(
-                                                      child: Text(
-                                                        _formatRupiah(
-                                                            item.jual),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: const TextStyle(
-                                                          fontSize: 13,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          color:
-                                                              Color(0xFF0F172A),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  if (showModalCols)
-                                                    Expanded(
-                                                      flex: 2,
-                                                      child: Center(
-                                                        child: Text(
-                                                          '+${_formatRupiah(item.margin)}',
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style:
-                                                              const TextStyle(
-                                                            fontSize: 12.5,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            color: Color(
-                                                                0xFF059669),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  Expanded(
-                                                    flex: 2,
-                                                    child: Center(
-                                                      child: Container(
-                                                        padding: const EdgeInsets
-                                                            .symmetric(
-                                                            horizontal: 10,
-                                                            vertical: 4),
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: item.isKritis
-                                                              ? const Color(
-                                                                  0xFFFEE2E2)
-                                                              : const Color(
-                                                                  0xFFD1FAE5),
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(20),
-                                                        ),
-                                                        child: Text(
-                                                          '${item.stok} ${item.satuan}',
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: TextStyle(
-                                                            fontSize: 11.5,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                            color: item.isKritis
-                                                                ? const Color(
-                                                                    0xFFDC2626)
-                                                                : const Color(
-                                                                    0xFF059669),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  if (_bolehKelolaStok)
-                                                    Expanded(
-                                                      flex: 3,
-                                                      child: Row(
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .center,
-                                                        children: [
-                                                          Flexible(
-                                                            child: Container(
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                color: Colors
-                                                                    .white,
-                                                                borderRadius:
-                                                                    BorderRadius
-                                                                        .circular(
-                                                                            8),
-                                                                border: Border.all(
-                                                                    color: const Color(
-                                                                        0xFFCBD5E1)),
-                                                              ),
-                                                              clipBehavior:
-                                                                  Clip.antiAlias,
-                                                              child: Row(
-                                                                mainAxisSize:
-                                                                    MainAxisSize
-                                                                        .min,
-                                                                children: [
-                                                                  InkWell(
-                                                                    onTap: () =>
-                                                                        _bukaDialogUbahStok(
-                                                                            item,
-                                                                            isTambah:
-                                                                                true),
-                                                                    child:
-                                                                        const Padding(
-                                                                      padding: EdgeInsets.symmetric(
-                                                                          horizontal:
-                                                                              7,
-                                                                          vertical:
-                                                                              5),
-                                                                      child:
-                                                                          Text(
-                                                                        '+\nStok',
-                                                                        textAlign:
-                                                                            TextAlign.center,
-                                                                        style:
-                                                                            TextStyle(
-                                                                          fontSize:
-                                                                              10,
-                                                                          height:
-                                                                              1.15,
-                                                                          fontWeight:
-                                                                              FontWeight.bold,
-                                                                          color:
-                                                                              Color(0xFF059669),
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                  Container(
-                                                                    width: 1,
-                                                                    height: 26,
-                                                                    color: const Color(
-                                                                        0xFFE2E8F0),
-                                                                  ),
-                                                                  InkWell(
-                                                                    onTap: () =>
-                                                                        _bukaDialogUbahStok(
-                                                                            item,
-                                                                            isTambah:
-                                                                                false),
-                                                                    child:
-                                                                        const Padding(
-                                                                      padding: EdgeInsets.symmetric(
-                                                                          horizontal:
-                                                                              7,
-                                                                          vertical:
-                                                                              5),
-                                                                      child:
-                                                                          Text(
-                                                                        '-\nStok',
-                                                                        textAlign:
-                                                                            TextAlign.center,
-                                                                        style:
-                                                                            TextStyle(
-                                                                          fontSize:
-                                                                              10,
-                                                                          height:
-                                                                              1.15,
-                                                                          fontWeight:
-                                                                              FontWeight.bold,
-                                                                          color:
-                                                                              Color(0xFFDC2626),
-                                                                        ),
-                                                                      ),
-                                                                    ),
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          const SizedBox(
-                                                              width: 4),
-                                                          IconButton(
-                                                            tooltip:
-                                                                'Edit Produk',
-                                                            padding:
-                                                                EdgeInsets.zero,
-                                                            constraints:
-                                                                const BoxConstraints(
-                                                                    minWidth:
-                                                                        28,
-                                                                    minHeight:
-                                                                        28),
-                                                            onPressed: () =>
-                                                                _bukaModalFormProduk(
-                                                                    itemEdit:
-                                                                        item),
-                                                            icon: const Icon(
-                                                                Icons
-                                                                    .edit_outlined,
-                                                                size: 18,
-                                                                color: Color(
-                                                                    0xFF4F46E5)),
-                                                          ),
-                                                          IconButton(
-                                                            tooltip:
-                                                                'Hapus Produk',
-                                                            padding:
-                                                                EdgeInsets.zero,
-                                                            constraints:
-                                                                const BoxConstraints(
-                                                                    minWidth:
-                                                                        28,
-                                                                    minHeight:
-                                                                        28),
-                                                            onPressed: () =>
-                                                                _konfirmasiHapusProduk(
-                                                                    item),
-                                                            icon: const Icon(
-                                                                Icons
-                                                                    .delete_outline_rounded,
-                                                                size: 18,
-                                                                color: Color(
-                                                                    0xFF94A3B8)),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                            ),
+                                                ),
+                                              );
+                                            },
                                           ),
-                                        );
-                                      },
-                                    ),
-                        ),
-                      ],
-                    ),
+                              ),
+                            ],
+                          ),
                   ),
                 ),
               ],

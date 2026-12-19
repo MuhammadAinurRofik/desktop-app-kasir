@@ -95,26 +95,26 @@ class SheetsSyncService {
     return isConfigured;
   }
 
-  void jadwalkanSyncStok() {
+  void jadwalkanSyncStok({bool allowEmpty = true}) {
     if (_sedangTarikData) return;
     _timerStok?.cancel();
-    _timerStok = Timer(const Duration(milliseconds: 1500), () {
-      sinkronkanStokSaja();
+    _timerStok = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanStokSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncJasa() {
+  void jadwalkanSyncJasa({bool allowEmpty = true}) {
     if (_sedangTarikData) return;
     _timerJasa?.cancel();
-    _timerJasa = Timer(const Duration(milliseconds: 1500), () {
-      sinkronkanJasaSaja();
+    _timerJasa = Timer(const Duration(milliseconds: 1200), () {
+      sinkronkanJasaSaja(allowEmpty: allowEmpty);
     });
   }
 
-  void jadwalkanSyncTransaksi({bool allowEmpty = false}) {
+  void jadwalkanSyncTransaksi({bool allowEmpty = true}) {
     if (_sedangTarikData) return;
     _timerTransaksi?.cancel();
-    _timerTransaksi = Timer(const Duration(milliseconds: 1500), () {
+    _timerTransaksi = Timer(const Duration(milliseconds: 1200), () {
       sinkronkanTransaksiSaja(allowEmpty: allowEmpty);
     });
   }
@@ -254,8 +254,8 @@ class SheetsSyncService {
       // ---------------------------------------------------------------------
       // A. Sinkronkan Data Stok dari Cloud ke Lokal
       // ---------------------------------------------------------------------
-      final List<dynamic> cloudStok = decoded['stok'] ?? [];
-      if (cloudStok.isNotEmpty) {
+      if (decoded.containsKey('stok') && decoded['stok'] is List) {
+        final List<dynamic> cloudStok = decoded['stok'];
         final lokalStok = await db.getAllStok();
         final mapLokalByKode = {for (var s in lokalStok) s.kode: s};
         final Set<String> kodeDiCloud = {};
@@ -332,8 +332,8 @@ class SheetsSyncService {
       // ---------------------------------------------------------------------
       // B. Sinkronkan Data Jasa dari Cloud ke Lokal
       // ---------------------------------------------------------------------
-      final List<dynamic> cloudJasa = decoded['jasa'] ?? [];
-      if (cloudJasa.isNotEmpty) {
+      if (decoded.containsKey('jasa') && decoded['jasa'] is List) {
+        final List<dynamic> cloudJasa = decoded['jasa'];
         final lokalJasa = await db.getAllJasa();
         final mapJasaByKode = {for (var j in lokalJasa) j.kode: j};
         final Set<String> kodeJasaCloud = {};
@@ -392,8 +392,8 @@ class SheetsSyncService {
       // ---------------------------------------------------------------------
       // C. Sinkronkan Data Transaksi dari Cloud ke Lokal
       // ---------------------------------------------------------------------
-      final List<dynamic> cloudTransaksi = decoded['transaksi'] ?? [];
-      if (cloudTransaksi.isNotEmpty) {
+      if (decoded.containsKey('transaksi') && decoded['transaksi'] is List) {
+        final List<dynamic> cloudTransaksi = decoded['transaksi'];
         final lokalLaporan = await db.getAllLaporan();
         final setNotaLokal = lokalLaporan.map((l) => l.noNota.trim()).toSet();
         final Set<String> setNotaCloud = {};
@@ -1088,7 +1088,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanStokSaja({bool allowEmpty = false}) async {
+  Future<String?> sinkronkanStokSaja({bool allowEmpty = true}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1149,7 +1149,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanJasaSaja({bool allowEmpty = false}) async {
+  Future<String?> sinkronkanJasaSaja({bool allowEmpty = true}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';
@@ -1201,7 +1201,7 @@ class SheetsSyncService {
     }
   }
 
-  Future<String?> sinkronkanTransaksiSaja({bool allowEmpty = false}) async {
+  Future<String?> sinkronkanTransaksiSaja({bool allowEmpty = true}) async {
     if (_sedangTarikData) return null;
     if (!await _pastikanUrlSiap()) {
       return 'URL Google Apps Script belum diisi.';

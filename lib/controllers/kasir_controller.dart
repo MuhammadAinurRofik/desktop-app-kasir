@@ -7,6 +7,7 @@ import '../models/toko_model.dart';
 import '../services/app_storage_service.dart';
 import '../services/database_service.dart';
 import '../services/sheets_sync_service.dart';
+import 'resep_controller.dart';
 
 class CartItemModel {
   final String tipeItem; // 'produk' atau 'jasa'
@@ -39,13 +40,40 @@ class CartItemModel {
 
 class KasirController {
   final DatabaseService _dbService = DatabaseService.instance;
+  final ResepController _resepController = ResepController();
 
   Future<TokoModel> ambilProfilToko() async {
     return await _dbService.getPengaturanToko();
   }
 
+  /// Mengambil daftar produk. Jika mode Kuliner/Kafe/F&B aktif dan produk memiliki
+  /// resep (BOM), stok & HPP otomatis disesuaikan dari sisa saldo bahan baku terkini.
   Future<List<StokModel>> ambilSemuaProduk() async {
-    return await _dbService.getAllStok();
+    final semuaProduk = await _dbService.getAllStok();
+    final isKuliner = await _resepController.isModeKulinerAktif();
+    if (!isKuliner) return semuaProduk;
+
+    final mapBom = await _resepController.ambilSemuaRingkasanBom();
+    if (mapBom.isEmpty) return semuaProduk;
+
+    return semuaProduk.map((p) {
+      final bom = mapBom[p.kode];
+      if (bom == null || !bom.punyaResep) return p;
+
+      return StokModel(
+        id: p.id,
+        kode: p.kode,
+        nama: p.nama,
+        kategori: p.kategori,
+        satuan: p.satuan,
+        rak: p.rak,
+        modal: bom.hppOtomatis > 0 ? bom.hppOtomatis : p.modal,
+        jual: p.jual,
+        stok: bom.porsiSiapJual,
+        minStok: p.minStok,
+        gambar: p.gambar,
+      );
+    }).toList();
   }
 
   Future<List<JasaModel>> ambilSemuaJasa() async {
@@ -175,7 +203,20 @@ class KasirController {
     // 1. Simpan ke SQLite lokal terlebih dahulu (Offline-First)
     await _dbService.insertLaporan(laporanBaru);
 
-    // 2. Kirim ke Google Sheets di latar belakang tanpa memblokir struk kasir
+    // 2. Potong otomatis stok bahan baku untuk menu yang memiliki resep (BOM)
+    final isKuliner = await _resepController.isModeKulinerAktif();
+    if (isKuliner) {
+      for (final item in keranjang) {
+        if (item.tipeItem == 'produk' && item.qty > 0) {
+          await _resepController.potongBahanBakuDariPenjualan(
+            kodeProduk: item.kodeItem,
+            qtyTerjual: item.qty,
+          );
+        }
+      }
+    }
+
+    // 3. Kirim ke Google Sheets di latar belakang tanpa memblokir struk kasir
     final ringkasanItem = keranjang
         .map((c) => '${c.namaItem} (${c.qty} ${c.satuan})')
         .join(', ');
