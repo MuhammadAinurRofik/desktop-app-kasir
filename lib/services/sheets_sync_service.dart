@@ -8,6 +8,7 @@ import '../controllers/diskon_controller.dart';
 import '../controllers/pembelian_controller.dart';
 import '../controllers/pengeluaran_controller.dart';
 import '../controllers/refund_controller.dart';
+import '../controllers/resep_controller.dart';
 import '../models/diskon_model.dart';
 import '../models/jasa_model.dart';
 import '../models/laporan_model.dart';
@@ -113,10 +114,10 @@ class SheetsSyncService {
   ];
 
   static const List<String> _headersResepBom = [
-    'ID',
     'Kode Produk',
-    'ID Bahan Baku',
-    'Takaran per Porsi',
+    'Nama Produk',
+    'Rincian Bahan',
+    'Data JSON (Sistem)',
   ];
 
   bool get isConfigured =>
@@ -1091,26 +1092,39 @@ class SheetsSyncService {
         final sqfliteDb = await db.database;
         await _pastikanTabelBomAda(sqfliteDb);
 
-        await sqfliteDb.delete('resep_produk');
-        for (final row in cloudResep) {
-          if (row is! List || row.length < 4) continue;
-          final id = int.tryParse(row[0].toString().trim());
-          final kodeProduk = row[1].toString().trim();
-          final idBahan = row[2].toString().trim();
-          if (kodeProduk.isEmpty || idBahan.isEmpty) continue;
+        if (cloudResep.isNotEmpty) {
+          await sqfliteDb.delete('resep_produk');
+          for (final row in cloudResep) {
+            if (row is! List || row.length < 4) continue;
+            final kodeProduk = row[0].toString().trim();
+            final jsonRaw = row[3].toString().trim();
 
-          final takaran = double.tryParse(row[3].toString()) ?? 0.0;
+            if (kodeProduk.isEmpty || jsonRaw.isEmpty) continue;
 
-          await sqfliteDb.insert(
-            'resep_produk',
-            {
-              'id': ?id,
-              'kode_produk': kodeProduk,
-              'bahan_baku_id': idBahan,
-              'takaran_per_porsi': takaran,
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+            // Format gabungan: Kode Produk, Nama Produk, Rincian Bahan, Data JSON
+            if (jsonRaw.startsWith('[')) {
+              try {
+                final List<dynamic> listBahan = jsonDecode(jsonRaw);
+                for (final b in listBahan) {
+                  if (b is! Map) continue;
+                  final idBahan = (b['id_bahan'] ?? '').toString().trim();
+                  final takaran =
+                      double.tryParse((b['takaran'] ?? 0).toString()) ?? 0.0;
+                  if (idBahan.isEmpty) continue;
+
+                  await sqfliteDb.insert(
+                    'resep_produk',
+                    {
+                      'kode_produk': kodeProduk,
+                      'bahan_baku_id': idBahan,
+                      'takaran_per_porsi': takaran,
+                    },
+                    conflictAlgorithm: ConflictAlgorithm.replace,
+                  );
+                }
+              } catch (_) {}
+            }
+          }
         }
       }
 
@@ -1314,21 +1328,31 @@ class SheetsSyncService {
       final daftarStok = await DatabaseService.instance.getAllStok();
       if (daftarStok.isEmpty && !allowEmpty) return null;
 
-      final stokRows = daftarStok
-          .map((s) => [
-                s.kode,
-                s.nama,
-                s.kategori,
-                s.satuan,
-                s.modal,
-                s.jual,
-                s.margin,
-                s.stok,
-                s.minStok,
-                DateTime.now().toIso8601String(),
-                s.gambar ?? '',
-              ])
-          .toList();
+      // Ambil ringkasan porsi & HPP otomatis untuk produk yang punya Resep BOM
+      final mapBom = await ResepController().ambilSemuaRingkasanBom();
+
+      final stokRows = daftarStok.map((s) {
+        final bom = mapBom[s.kode];
+        final punyaResep = bom != null && bom.punyaResep;
+
+        final modalTampil = punyaResep ? bom.hppOtomatis : s.modal;
+        final stokTampil = punyaResep ? bom.porsiSiapJual : s.stok;
+        final marginTampil = s.jual - modalTampil;
+
+        return [
+          s.kode,
+          s.nama,
+          s.kategori,
+          s.satuan,
+          modalTampil,
+          s.jual,
+          marginTampil,
+          stokTampil,
+          s.minStok,
+          DateTime.now().toIso8601String(),
+          s.gambar ?? '',
+        ];
+      }).toList();
 
       final res = await http
           .post(
@@ -1804,12 +1828,57 @@ class SheetsSyncService {
       final rows = await sqfliteDb.query('resep_produk');
       if (rows.isEmpty && !allowEmpty) return null;
 
-      final resepRows = rows.map((r) {
+      final daftarStok = await DatabaseService.instance.getAllStok();
+      final mapNamaProduk = {for (var s in daftarStok) s.kode: s.nama};
+
+      final rowsBahan = await sqfliteDb.query('bahan_baku');
+      final mapBahan = {
+        for (var b in rowsBahan) (b['id']?.toString() ?? ''): b
+      };
+
+      // Kelompokkan resep berdasarkan kode_produk
+      final Map<String, List> groupByProduk = {};
+      for (final r in rows) {
+        final kodeProduk = r['kode_produk']?.toString() ?? '';
+        if (kodeProduk.isEmpty) continue;
+        groupByProduk.putIfAbsent(kodeProduk, () => []).add(r);
+      }
+
+      final resepRows = groupByProduk.entries.map((entry) {
+        final kodeProduk = entry.key;
+        final namaProduk = mapNamaProduk[kodeProduk] ?? '-';
+        final listItem = entry.value;
+
+        final List<String> rincianTeks = [];
+        final List dataJson = [];
+
+        for (final r in listItem) {
+          final idBahan = r['bahan_baku_id']?.toString() ?? '';
+          final takaranRaw = (r['takaran_per_porsi'] as num?)?.toDouble() ?? 0.0;
+          
+          // Jika bilangan bulat (misal 20.0) ubah jadi "20", jika desimal (misal 2.5) tetap "2.5"
+          final takaranTeks = takaranRaw == takaranRaw.toInt()
+              ? takaranRaw.toInt().toString()
+              : takaranRaw.toString();
+
+          final bahan = mapBahan[idBahan];
+          final namaBahan = bahan?['nama']?.toString() ?? '-';
+          final satuan = bahan?['satuan_terkecil']?.toString() ?? 'gram';
+
+          rincianTeks.add('$namaBahan ($takaranTeks $satuan)');
+          dataJson.add({
+            'id_bahan': idBahan,
+            'takaran': takaranRaw == takaranRaw.toInt()
+                ? takaranRaw.toInt()
+                : takaranRaw,
+          });
+        }
+
         return [
-          r['id'] ?? '',
-          r['kode_produk'] ?? '',
-          r['bahan_baku_id'] ?? '',
-          r['takaran_per_porsi'] ?? 0,
+          kodeProduk,
+          namaProduk,
+          rincianTeks.join(', '),
+          jsonEncode(dataJson),
         ];
       }).toList();
 
