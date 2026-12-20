@@ -151,7 +151,10 @@ class _AdminStokViewState extends State<AdminStokView> {
 
   String _formatAngkaDesimal(double val) {
     if (val == val.roundToDouble()) return val.toInt().toString();
-    return val.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    return val
+        .toStringAsFixed(2)
+        .replaceAll(RegExp(r'0+$'), '')
+        .replaceAll(RegExp(r'\.$'), '');
   }
 
   String get _tanggalHariIni {
@@ -304,7 +307,9 @@ class _AdminStokViewState extends State<AdminStokView> {
     );
     final hargaTotalCtrl = TextEditingController(
       text: editBahan != null
-          ? (editBahan.stokTersedia * editBahan.hargaPerSatuan).round().toString()
+          ? (editBahan.stokTersedia * editBahan.hargaPerSatuan)
+              .round()
+              .toString()
           : '',
     );
     String satuanTerpilih = editBahan?.satuanTerkecil ?? 'gram';
@@ -316,6 +321,8 @@ class _AdminStokViewState extends State<AdminStokView> {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: Colors.white,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: Row(
@@ -368,13 +375,14 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ),
                     const SizedBox(height: 12),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          flex: 3,
+                          flex: 1,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Saldo Stok Tersedia',
+                              const Text('Saldo Stok',
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600)),
@@ -387,6 +395,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                                 decoration: InputDecoration(
                                   hintText: '10000',
                                   isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 12),
                                   border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10)),
                                 ),
@@ -396,7 +406,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          flex: 2,
+                          flex: 1,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -406,21 +416,26 @@ class _AdminStokViewState extends State<AdminStokView> {
                                       fontWeight: FontWeight.w600)),
                               const SizedBox(height: 6),
                               DropdownButtonFormField<String>(
+                                isExpanded: true,
                                 initialValue:
                                     opsiSatuanBahan.contains(satuanTerpilih)
                                         ? satuanTerpilih
                                         : 'gram',
                                 decoration: InputDecoration(
                                   isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
                                   border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10)),
                                 ),
                                 items: opsiSatuanBahan
                                     .map((s) => DropdownMenuItem(
                                         value: s,
-                                        child: Text(s,
-                                            style:
-                                                const TextStyle(fontSize: 13))))
+                                        child: Text(
+                                          s,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13),
+                                        )))
                                     .toList(),
                                 onChanged: (v) {
                                   if (v != null) {
@@ -435,12 +450,15 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ),
                     const SizedBox(height: 12),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Total Nilai Beli Stok Ini (Rp)',
+                              const Text('Total Nilai Beli (Rp)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600)),
@@ -449,8 +467,10 @@ class _AdminStokViewState extends State<AdminStokView> {
                                 controller: hargaTotalCtrl,
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
-                                  hintText: 'Misal: 140000 (untuk 10.000 gr)',
+                                  hintText: 'Contoh: 140000',
                                   isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 12),
                                   border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10)),
                                 ),
@@ -464,6 +484,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Batas Min ($satuanTerpilih)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600)),
@@ -473,6 +495,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                                 keyboardType: TextInputType.number,
                                 decoration: InputDecoration(
                                   isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 12),
                                   border: OutlineInputBorder(
                                       borderRadius: BorderRadius.circular(10)),
                                 ),
@@ -505,8 +529,9 @@ class _AdminStokViewState extends State<AdminStokView> {
                           0.0;
                   final totalNilai =
                       double.tryParse(hargaTotalCtrl.text.trim()) ?? 0.0;
-                  final hargaPerUnit =
-                      stokVal > 0 ? (totalNilai / stokVal) : (editBahan?.hargaPerSatuan ?? 0.0);
+                  final hargaPerUnit = stokVal > 0
+                      ? (totalNilai / stokVal)
+                      : (editBahan?.hargaPerSatuan ?? 0.0);
 
                   await _resepController.simpanBahanBaku(
                     BahanBakuModel(
@@ -565,6 +590,7 @@ class _AdminStokViewState extends State<AdminStokView> {
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final isMobileDialog = MediaQuery.of(ctx).size.width < 520;
           double totalHpp = 0.0;
           int? minPorsi;
           String? bahanPembatas;
@@ -581,11 +607,45 @@ class _AdminStokViewState extends State<AdminStokView> {
           final hppBulat = totalHpp.round();
           final porsiSiap = daftarKomposisi.isEmpty ? 0 : (minPorsi ?? 0);
 
+          void tambahBahanKeResep() {
+            if (bahanDipilih == null) return;
+            final takar =
+                double.tryParse(takaranCtrl.text.replaceAll(',', '.')) ?? 0.0;
+            if (takar <= 0) {
+              setDialogState(
+                  () => pesanError = 'Takaran per porsi harus lebih dari 0.');
+              return;
+            }
+
+            final idxAda = daftarKomposisi
+                .indexWhere((e) => e.bahanBakuId == bahanDipilih!.id);
+            final itemBaru = KomposisiResepModel(
+              kodeProduk: produk.kode,
+              bahanBakuId: bahanDipilih!.id,
+              namaBahan: bahanDipilih!.nama,
+              satuanTerkecil: bahanDipilih!.satuanTerkecil,
+              takaranPerPorsi: takar,
+              hargaPerSatuan: bahanDipilih!.hargaPerSatuan,
+              stokTersedia: bahanDipilih!.stokTersedia,
+            );
+
+            setDialogState(() {
+              pesanError = null;
+              if (idxAda >= 0) {
+                daftarKomposisi[idxAda] = itemBaru;
+              } else {
+                daftarKomposisi.add(itemBaru);
+              }
+            });
+          }
+
           return AlertDialog(
             backgroundColor: Colors.white,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 8),
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
             title: Row(
               children: [
                 Container(
@@ -604,12 +664,12 @@ class _AdminStokViewState extends State<AdminStokView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Resep & Takaran Bahan • ${produk.nama}',
+                        'Resep & Takaran • ${produk.nama}',
                         style: const TextStyle(
-                            fontSize: 15.5, fontWeight: FontWeight.bold),
+                            fontSize: 15, fontWeight: FontWeight.bold),
                       ),
                       const Text(
-                        'Sistem otomatis menghitung HPP & jumlah porsi siap jual dari sisa bahan baku.',
+                        'Otomatis menghitung HPP & porsi siap jual dari sisa bahan baku.',
                         style:
                             TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                       ),
@@ -643,7 +703,6 @@ class _AdminStokViewState extends State<AdminStokView> {
                                 fontSize: 12, color: Color(0xFFDC2626))),
                       ),
                     ],
-
                     if (bahanTersedia.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(16),
@@ -666,112 +725,157 @@ class _AdminStokViewState extends State<AdminStokView> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 4,
-                              child: DropdownButtonFormField<BahanBakuModel>(
-                                initialValue: bahanDipilih,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                  labelText: 'Pilih Bahan Baku',
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  isDense: true,
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
-                                items: bahanTersedia
-                                    .map(
-                                      (b) => DropdownMenuItem(
-                                        value: b,
-                                        child: Text(
-                                          '${b.nama} (Stok: ${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil})',
-                                          style:
-                                              const TextStyle(fontSize: 12.5),
+                        child: isMobileDialog
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  DropdownButtonFormField<BahanBakuModel>(
+                                    initialValue: bahanDipilih,
+                                    isExpanded: true,
+                                    decoration: InputDecoration(
+                                      labelText: 'Pilih Bahan Baku',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      isDense: true,
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10)),
+                                    ),
+                                    items: bahanTersedia
+                                        .map(
+                                          (b) => DropdownMenuItem(
+                                            value: b,
+                                            child: Text(
+                                              '${b.nama} (Stok: ${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil})',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  fontSize: 12.5),
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (val) => setDialogState(
+                                        () => bahanDipilih = val),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: TextField(
+                                          controller: takaranCtrl,
+                                          keyboardType: const TextInputType
+                                              .numberWithOptions(decimal: true),
+                                          decoration: InputDecoration(
+                                            labelText:
+                                                'Takaran (${bahanDipilih?.satuanTerkecil ?? "gr"})',
+                                            filled: true,
+                                            fillColor: Colors.white,
+                                            isDense: true,
+                                            border: OutlineInputBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10)),
+                                          ),
                                         ),
                                       ),
-                                    )
-                                    .toList(),
-                                onChanged: (val) =>
-                                    setDialogState(() => bahanDipilih = val),
+                                      const SizedBox(width: 8),
+                                      SizedBox(
+                                        height: 44,
+                                        child: ElevatedButton.icon(
+                                          onPressed: tambahBahanKeResep,
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                const Color(0xFF0B4B6C),
+                                            foregroundColor: Colors.white,
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10)),
+                                          ),
+                                          icon: const Icon(Icons.add_rounded,
+                                              size: 17),
+                                          label: const Text('Tambah',
+                                              style: TextStyle(fontSize: 12)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(
+                                    flex: 4,
+                                    child: DropdownButtonFormField<
+                                        BahanBakuModel>(
+                                      initialValue: bahanDipilih,
+                                      isExpanded: true,
+                                      decoration: InputDecoration(
+                                        labelText: 'Pilih Bahan Baku',
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        isDense: true,
+                                        border: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                      ),
+                                      items: bahanTersedia
+                                          .map(
+                                            (b) => DropdownMenuItem(
+                                              value: b,
+                                              child: Text(
+                                                '${b.nama} (Stok: ${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil})',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                    fontSize: 12.5),
+                                              ),
+                                            ),
+                                          )
+                                          .toList(),
+                                      onChanged: (val) => setDialogState(
+                                          () => bahanDipilih = val),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    flex: 2,
+                                    child: TextField(
+                                      controller: takaranCtrl,
+                                      keyboardType: const TextInputType
+                                          .numberWithOptions(decimal: true),
+                                      decoration: InputDecoration(
+                                        labelText:
+                                            'Takaran (${bahanDipilih?.satuanTerkecil ?? "gr"})',
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        isDense: true,
+                                        border: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  SizedBox(
+                                    height: 42,
+                                    child: ElevatedButton.icon(
+                                      onPressed: tambahBahanKeResep,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFF0B4B6C),
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10)),
+                                      ),
+                                      icon: const Icon(Icons.add_rounded,
+                                          size: 17),
+                                      label: const Text('Tambah',
+                                          style: TextStyle(fontSize: 12)),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              flex: 2,
-                              child: TextField(
-                                controller: takaranCtrl,
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                        decimal: true),
-                                decoration: InputDecoration(
-                                  labelText:
-                                      'Takaran (${bahanDipilih?.satuanTerkecil ?? "gr"})',
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  isDense: true,
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              height: 42,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  if (bahanDipilih == null) return;
-                                  final takar = double.tryParse(takaranCtrl.text
-                                          .replaceAll(',', '.')) ??
-                                      0.0;
-                                  if (takar <= 0) {
-                                    setDialogState(() => pesanError =
-                                        'Takaran per porsi harus lebih dari 0.');
-                                    return;
-                                  }
-
-                                  final idxAda = daftarKomposisi.indexWhere(
-                                      (e) =>
-                                          e.bahanBakuId == bahanDipilih!.id);
-                                  final itemBaru = KomposisiResepModel(
-                                    kodeProduk: produk.kode,
-                                    bahanBakuId: bahanDipilih!.id,
-                                    namaBahan: bahanDipilih!.nama,
-                                    satuanTerkecil:
-                                        bahanDipilih!.satuanTerkecil,
-                                    takaranPerPorsi: takar,
-                                    hargaPerSatuan:
-                                        bahanDipilih!.hargaPerSatuan,
-                                    stokTersedia: bahanDipilih!.stokTersedia,
-                                  );
-
-                                  setDialogState(() {
-                                    pesanError = null;
-                                    if (idxAda >= 0) {
-                                      daftarKomposisi[idxAda] = itemBaru;
-                                    } else {
-                                      daftarKomposisi.add(itemBaru);
-                                    }
-                                  });
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0B4B6C),
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
-                                icon: const Icon(Icons.add_rounded, size: 17),
-                                label: const Text('Tambah',
-                                    style: TextStyle(fontSize: 12)),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-
                     const SizedBox(height: 14),
-
                     const Text(
                       'Komposisi Takaran untuk 1 Porsi Menu:',
                       style: TextStyle(
@@ -780,7 +884,6 @@ class _AdminStokViewState extends State<AdminStokView> {
                           color: Color(0xFF0F172A)),
                     ),
                     const SizedBox(height: 6),
-
                     if (daftarKomposisi.isEmpty)
                       Container(
                         padding: const EdgeInsets.all(16),
@@ -836,6 +939,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                           ],
                                         ),
                                       ),
+                                      const SizedBox(width: 8),
                                       Text(
                                         _formatRupiah(
                                             item.biayaBahanPerPorsi.round()),
@@ -865,10 +969,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                           }),
                         ),
                       ),
-
                     const SizedBox(height: 14),
-
-                    // KOTAK RINGKASAN HASIL KALKULASI OTOMATIS
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -920,7 +1021,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                       ? '${produk.stok} ${produk.satuan} (Manual)'
                                       : '$porsiSiap ${produk.satuan}${bahanPembatas != null ? " (batas: $bahanPembatas)" : ""}',
                                   style: const TextStyle(
-                                      fontSize: 14,
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF0B4B6C)),
                                 ),
@@ -947,7 +1048,6 @@ class _AdminStokViewState extends State<AdminStokView> {
                     daftarBahan: daftarKomposisi,
                   );
 
-                  // Jika memiliki resep, perbarui otomatis Modal (HPP) & Sisa Stok produk
                   if (daftarKomposisi.isNotEmpty) {
                     await _stokController.editStokBarang(
                       itemLama: produk,
@@ -999,6 +1099,8 @@ class _AdminStokViewState extends State<AdminStokView> {
           builder: (ctx, setStateDialog) {
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
               titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
@@ -1151,6 +1253,8 @@ class _AdminStokViewState extends State<AdminStokView> {
           builder: (ctx, setStateDialog) {
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
               title: Text(
@@ -1359,6 +1463,8 @@ class _AdminStokViewState extends State<AdminStokView> {
 
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
               titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
@@ -1423,8 +1529,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      const Text(
-                          'Foto Produk (Ditampilkan di Layar Kasir)',
+                      const Text('Foto Produk (Ditampilkan di Layar Kasir)',
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
@@ -1567,8 +1672,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                         controller: namaCtrl,
                         enabled: !sedangMenyimpan,
                         decoration: InputDecoration(
-                          hintText:
-                              'Contoh: Nasi Goreng Spesial / Kopi Susu',
+                          hintText: 'Contoh: Nasi Goreng Spesial / Kopi Susu',
                           hintStyle: const TextStyle(
                               fontSize: 12.5, color: Color(0xFF94A3B8)),
                           border: OutlineInputBorder(
@@ -1597,6 +1701,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                       .map((k) => DropdownMenuItem(
                                           value: k,
                                           child: Text(k,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                   fontSize: 13))))
                                       .toList(),
@@ -1633,6 +1738,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                                       .map((s) => DropdownMenuItem(
                                           value: s,
                                           child: Text(s,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                   fontSize: 13))))
                                       .toList(),
@@ -1655,13 +1761,16 @@ class _AdminStokViewState extends State<AdminStokView> {
                       ),
                       const SizedBox(height: 14),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           if (_bolehLihatModal) ...[
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text('Harga Modal / HPP (Rp)',
+                                  const Text('Harga Modal (Rp)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600)),
@@ -1690,6 +1799,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text('Harga Jual (Rp)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600)),
@@ -1714,6 +1825,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                       ),
                       const SizedBox(height: 14),
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: Column(
@@ -1723,6 +1835,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                                   isEdit
                                       ? 'Sisa Stok ($satuanModal)'
                                       : 'Stok Awal ($satuanModal)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600),
@@ -1749,6 +1863,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text('Batas Min ($satuanModal)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600)),
@@ -1974,9 +2090,7 @@ class _AdminStokViewState extends State<AdminStokView> {
               ),
             ],
           ),
-
           const SizedBox(height: 12),
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
@@ -2045,7 +2159,6 @@ class _AdminStokViewState extends State<AdminStokView> {
               ],
             ),
           ),
-
           if (_bolehKelolaStok) ...[
             const SizedBox(height: 10),
             Row(
@@ -2139,8 +2252,56 @@ class _AdminStokViewState extends State<AdminStokView> {
     );
   }
 
-  Widget _buildTabKulinerSelector() {
+  Widget _buildTabKulinerSelector({bool isCompact = false}) {
     if (!_isModeKuliner) return const SizedBox.shrink();
+
+    Widget buildTabItem({
+      required int index,
+      required IconData icon,
+      required String label,
+      required Color activeColor,
+    }) {
+      final isActive = _tabKuliner == index;
+      return InkWell(
+        onTap: () => setState(() => _tabKuliner = index),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 8 : 16,
+            vertical: 9,
+          ),
+          decoration: BoxDecoration(
+            color: isActive ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: isCompact ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: isActive ? Colors.white : const Color(0xFF475569),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isCompact ? 11.5 : 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: isActive ? Colors.white : const Color(0xFF475569),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(6),
@@ -2150,75 +2311,41 @@ class _AdminStokViewState extends State<AdminStokView> {
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: isCompact ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          InkWell(
-            onTap: () => setState(() => _tabKuliner = 0),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              decoration: BoxDecoration(
-                color: _tabKuliner == 0
-                    ? const Color(0xFF0B4B6C)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.restaurant_menu_rounded,
-                      size: 16,
-                      color: _tabKuliner == 0
-                          ? Colors.white
-                          : const Color(0xFF475569)),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Menu & Produk Jual (${_semuaStok.length})',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: _tabKuliner == 0
-                          ? Colors.white
-                          : const Color(0xFF475569),
-                    ),
-                  ),
-                ],
+          if (isCompact) ...[
+            Expanded(
+              child: buildTabItem(
+                index: 0,
+                icon: Icons.restaurant_menu_rounded,
+                label: 'Produk (${_semuaStok.length})',
+                activeColor: const Color(0xFF0B4B6C),
               ),
             ),
-          ),
-          const SizedBox(width: 6),
-          InkWell(
-            onTap: () => setState(() => _tabKuliner = 1),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-              decoration: BoxDecoration(
-                color: _tabKuliner == 1
-                    ? const Color(0xFFF26E11)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.soup_kitchen_rounded,
-                      size: 16,
-                      color: _tabKuliner == 1
-                          ? Colors.white
-                          : const Color(0xFF475569)),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Gudang Bahan Baku (${_semuaBahanBaku.length})',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: _tabKuliner == 1
-                          ? Colors.white
-                          : const Color(0xFF475569),
-                    ),
-                  ),
-                ],
+            const SizedBox(width: 6),
+            Expanded(
+              child: buildTabItem(
+                index: 1,
+                icon: Icons.soup_kitchen_rounded,
+                label: 'Bahan Baku (${_semuaBahanBaku.length})',
+                activeColor: const Color(0xFFF26E11),
               ),
             ),
-          ),
+          ] else ...[
+            buildTabItem(
+              index: 0,
+              icon: Icons.restaurant_menu_rounded,
+              label: 'Menu & Produk Jual (${_semuaStok.length})',
+              activeColor: const Color(0xFF0B4B6C),
+            ),
+            const SizedBox(width: 6),
+            buildTabItem(
+              index: 1,
+              icon: Icons.soup_kitchen_rounded,
+              label: 'Gudang Bahan Baku (${_semuaBahanBaku.length})',
+              activeColor: const Color(0xFFF26E11),
+            ),
+          ],
         ],
       ),
     );
@@ -2264,7 +2391,7 @@ class _AdminStokViewState extends State<AdminStokView> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(isScrollable ? 16 : 12),
       shrinkWrap: !isScrollable,
       physics: isScrollable
           ? const AlwaysScrollableScrollPhysics()
@@ -2273,6 +2400,172 @@ class _AdminStokViewState extends State<AdminStokView> {
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final b = listBahan[index];
+
+        final badgeStok = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: b.isKritis
+                ? const Color(0xFFFEE2E2)
+                : const Color(0xFFD1FAE5),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil}',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
+              color: b.isKritis
+                  ? const Color(0xFFDC2626)
+                  : const Color(0xFF059669),
+            ),
+          ),
+        );
+
+        final iconBox = Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: b.isKritis
+                ? const Color(0xFFFEE2E2)
+                : const Color(0xFFFFF7ED),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            Icons.scale_outlined,
+            size: 20,
+            color: b.isKritis
+                ? const Color(0xFFDC2626)
+                : const Color(0xFFF26E11),
+          ),
+        );
+
+        // MODE HP (isScrollable == false)
+        if (!isScrollable) {
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: b.isKritis
+                    ? const Color(0xFFFCA5A5)
+                    : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    iconBox,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            b.nama,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          badgeStok,
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Harga Modal: ${_formatRupiah(b.hargaPerSatuan.round())} / ${b.satuanTerkecil}',
+                        style: const TextStyle(
+                            fontSize: 11.5, color: Color(0xFF475569)),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Nilai Aset Sisa: ${_formatRupiah(b.nilaiAsetTersisa)}',
+                        style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF0F172A)),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_bolehKelolaStok) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 36,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _bukaDialogBahanBaku(editBahan: b),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF0B4B6C),
+                              side: const BorderSide(color: Color(0xFFBAE6FD)),
+                              backgroundColor: const Color(0xFFF0F9FF),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8)),
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 15),
+                            label: const Text('Edit Bahan',
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 38,
+                        height: 36,
+                        child: OutlinedButton(
+                          onPressed: () async {
+                            await _resepController.hapusBahanBaku(b.id);
+                            await _muatData();
+                            _tampilkanNotif('Bahan baku "${b.nama}" dihapus.',
+                                isError: true);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            foregroundColor: const Color(0xFF64748B),
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
+                            backgroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8)),
+                          ),
+                          child: const Icon(Icons.delete_outline_rounded,
+                              size: 18),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+
+        // MODE DESKTOP / TABLET
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           decoration: BoxDecoration(
@@ -2286,23 +2579,7 @@ class _AdminStokViewState extends State<AdminStokView> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: b.isKritis
-                      ? const Color(0xFFFEE2E2)
-                      : const Color(0xFFFFF7ED),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  Icons.scale_outlined,
-                  size: 20,
-                  color: b.isKritis
-                      ? const Color(0xFFDC2626)
-                      : const Color(0xFFF26E11),
-                ),
-              ),
+              iconBox,
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -2324,26 +2601,7 @@ class _AdminStokViewState extends State<AdminStokView> {
                   ],
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: b.isKritis
-                      ? const Color(0xFFFEE2E2)
-                      : const Color(0xFFD1FAE5),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${_formatAngkaDesimal(b.stokTersedia)} ${b.satuanTerkecil}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: b.isKritis
-                        ? const Color(0xFFDC2626)
-                        : const Color(0xFF059669),
-                  ),
-                ),
-              ),
+              badgeStok,
               if (_bolehKelolaStok) ...[
                 const SizedBox(width: 8),
                 IconButton(
@@ -2603,10 +2861,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 14),
-                _buildTabKulinerSelector(),
-
+                _buildTabKulinerSelector(isCompact: true),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -2647,10 +2903,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 14),
                 notifBanner,
-
                 if (_isLoading)
                   const Padding(
                     padding: EdgeInsets.all(32),
@@ -2763,13 +3017,11 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 14),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: _buildTabKulinerSelector(),
                 ),
-
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -2806,10 +3058,8 @@ class _AdminStokViewState extends State<AdminStokView> {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 16),
                 notifBanner,
-
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(

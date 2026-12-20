@@ -123,6 +123,7 @@ class KasirController {
     required int totalModal,
     required String namaPelanggan,
     required String catatan,
+    required List<DetailLaporanModel> items,
   }) async {
     await _pastikanWebhookTerisi();
     await SheetsSyncService.instance.kirimTransaksiBaru(
@@ -139,6 +140,7 @@ class KasirController {
       totalModal: totalModal,
       namaPelanggan: namaPelanggan,
       catatan: catatan,
+      items: items,
     );
   }
 
@@ -236,6 +238,7 @@ class KasirController {
         totalModal: totalModal,
         namaPelanggan: pelangganFinal,
         catatan: catatan.trim(),
+        items: detailItems,
       ),
     );
 

@@ -106,8 +106,8 @@ class ResepController {
     await db.delete('resep_produk', where: 'bahan_baku_id = ?', whereArgs: [id]);
     await db.delete('bahan_baku', where: 'id = ?', whereArgs: [id]);
     if (syncKeCloud) {
-      SheetsSyncService.instance.jadwalkanSyncBahanBaku();
-      SheetsSyncService.instance.jadwalkanSyncResepBom();
+      SheetsSyncService.instance.jadwalkanSyncBahanBaku(allowEmpty: true);
+      SheetsSyncService.instance.jadwalkanSyncResepBom(allowEmpty: true);
     }
   }
 
@@ -196,7 +196,7 @@ class ResepController {
     }
 
     if (syncKeCloud) {
-      SheetsSyncService.instance.jadwalkanSyncResepBom();
+      SheetsSyncService.instance.jadwalkanSyncResepBom(allowEmpty: true);
     }
   }
 

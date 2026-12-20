@@ -56,7 +56,7 @@ class JasaController {
 
   Future<void> hapusJasa(int id) async {
     await _dbService.deleteJasa(id);
-    SheetsSyncService.instance.jadwalkanSyncJasa();
+    SheetsSyncService.instance.jadwalkanSyncJasa(allowEmpty: true);
   }
 
   // ==================== PENGATURAN MODUL JASA & PROFIL TOKO ====================

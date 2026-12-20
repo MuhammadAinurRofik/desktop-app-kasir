@@ -182,6 +182,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
         builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: Colors.white,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: Row(
               children: [
@@ -224,12 +225,13 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                     const SizedBox(height: 6),
                     DropdownButtonFormField<String>(
                       initialValue: kategoriTerpilih,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         isDense: true,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       items: kategoriOpsi
-                          .map((k) => DropdownMenuItem(value: k, child: Text(k, style: const TextStyle(fontSize: 13))))
+                          .map((k) => DropdownMenuItem(value: k, child: Text(k, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13))))
                           .toList(),
                       onChanged: (val) {
                         if (val != null) setDialogState(() => kategoriTerpilih = val);
@@ -334,6 +336,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final isMobileDialog = MediaQuery.of(ctx).size.width < 560;
           final totalNota = keranjangBelanja.fold<int>(0, (sum, i) => sum + i.subtotal);
 
           void tambahBarisKeKeranjang() {
@@ -393,10 +396,60 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
             setDialogState(() => pesanErrorDialog = null);
           }
 
+          final dropdownSupplier = DropdownButtonFormField<String>(
+            initialValue: supplierIdTerpilih,
+            isExpanded: true,
+            decoration: InputDecoration(
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            items: [
+              const DropdownMenuItem(
+                value: '',
+                child: Text('Belanja Umum / Pasar', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13)),
+              ),
+              ..._semuaSupplier.map(
+                (s) => DropdownMenuItem(
+                  value: s.id,
+                  child: Text('${s.nama} (${s.kategoriPemasok})', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                ),
+              ),
+            ],
+            onChanged: (val) {
+              setDialogState(() {
+                supplierIdTerpilih = val ?? '';
+                if (supplierIdTerpilih.isEmpty) {
+                  namaSupplierTerpilih = 'Belanja Umum / Pasar';
+                } else {
+                  final found = _semuaSupplier.firstWhere((s) => s.id == supplierIdTerpilih);
+                  namaSupplierTerpilih = found.nama;
+                }
+              });
+            },
+          );
+
+          final dropdownMetode = DropdownButtonFormField<String>(
+            initialValue: metodeBayar,
+            isExpanded: true,
+            decoration: InputDecoration(
+              isDense: true,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            items: const [
+              DropdownMenuItem(value: 'Tunai', child: Text('Tunai', style: TextStyle(fontSize: 13))),
+              DropdownMenuItem(value: 'Transfer', child: Text('Transfer Bank / QRIS', overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13))),
+              DropdownMenuItem(value: 'Tempo / Hutang', child: Text('Tempo / Hutang', style: TextStyle(fontSize: 13))),
+            ],
+            onChanged: (val) {
+              if (val != null) setDialogState(() => metodeBayar = val);
+            },
+          );
+
           return AlertDialog(
             backgroundColor: Colors.white,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 8),
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
             title: Row(
               children: [
                 Container(
@@ -414,12 +467,12 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Catat Pembelian Stok / Kulakan',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                        'Catat Pembelian Stok',
+                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                       ),
                       Text(
-                        'No. Nota Belanja: $kodePo',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                        'No. Nota: $kodePo',
+                        style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                       ),
                     ],
                   ),
@@ -452,82 +505,47 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                       ),
                     ],
 
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Supplier / Sumber Belanja', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 6),
-                              DropdownButtonFormField<String>(
-                                initialValue: supplierIdTerpilih,
-                                isExpanded: true,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                                items: [
-                                  const DropdownMenuItem(
-                                    value: '',
-                                    child: Text('Belanja Umum / Pasar', style: TextStyle(fontSize: 13)),
-                                  ),
-                                  ..._semuaSupplier.map(
-                                    (s) => DropdownMenuItem(
-                                      value: s.id,
-                                      child: Text('${s.nama} (${s.kategoriPemasok})', style: const TextStyle(fontSize: 13)),
-                                    ),
-                                  ),
-                                ],
-                                onChanged: (val) {
-                                  setDialogState(() {
-                                    supplierIdTerpilih = val ?? '';
-                                    if (supplierIdTerpilih.isEmpty) {
-                                      namaSupplierTerpilih = 'Belanja Umum / Pasar';
-                                    } else {
-                                      final found = _semuaSupplier.firstWhere((s) => s.id == supplierIdTerpilih);
-                                      namaSupplierTerpilih = found.nama;
-                                    }
-                                  });
-                                },
-                              ),
-                            ],
+                    if (isMobileDialog) ...[
+                      const Text('Supplier / Sumber Belanja', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      dropdownSupplier,
+                      const SizedBox(height: 12),
+                      const Text('Metode Pembayaran', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      dropdownMetode,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Supplier / Sumber Belanja', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 6),
+                                dropdownSupplier,
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Metode Pembayaran', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 6),
-                              DropdownButtonFormField<String>(
-                                initialValue: metodeBayar,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                                items: const [
-                                  DropdownMenuItem(value: 'Tunai', child: Text('Tunai', style: TextStyle(fontSize: 13))),
-                                  DropdownMenuItem(value: 'Transfer', child: Text('Transfer Bank / QRIS', style: TextStyle(fontSize: 13))),
-                                  DropdownMenuItem(value: 'Tempo / Hutang', child: Text('Tempo / Hutang', style: TextStyle(fontSize: 13))),
-                                ],
-                                onChanged: (val) {
-                                  if (val != null) setDialogState(() => metodeBayar = val);
-                                },
-                              ),
-                            ],
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Metode Pembayaran', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 6),
+                                dropdownMetode,
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
 
                     const SizedBox(height: 14),
 
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(14),
@@ -550,7 +568,9 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                   },
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                                    height: 40,
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
                                     decoration: BoxDecoration(
                                       color: tipeItemBaru == 'produk_jual'
                                           ? const Color(0xFF0B4B6C)
@@ -559,8 +579,9 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                       border: Border.all(color: const Color(0xFFCBD5E1)),
                                     ),
                                     child: Text(
-                                      'Produk Jual (Tambah Stok)',
-                                      textAlign: TextAlign.center,
+                                      isMobileDialog ? 'Produk Jual' : 'Produk Jual (Tambah Stok)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -583,7 +604,9 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                   },
                                   borderRadius: BorderRadius.circular(8),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                                    height: 40,
+                                    alignment: Alignment.center,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8),
                                     decoration: BoxDecoration(
                                       color: tipeItemBaru == 'bahan_baku'
                                           ? const Color(0xFFF26E11)
@@ -592,8 +615,9 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                       border: Border.all(color: const Color(0xFFCBD5E1)),
                                     ),
                                     child: Text(
-                                      'Bahan Baku / Dapur / Kemasan',
-                                      textAlign: TextAlign.center,
+                                      isMobileDialog ? 'Bahan Baku' : 'Bahan Baku / Dapur / Kemasan',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -613,7 +637,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                           if (tipeItemBaru == 'produk_jual') ...[
                             if (_daftarProdukJual.isEmpty)
                               const Text(
-                                'Belum ada katalog produk di menu Stok Barang. Gunakan tab "Bahan Baku / Dapur" atau tambah produk dulu.',
+                                'Belum ada katalog produk di menu Stok Barang. Gunakan tab "Bahan Baku" atau tambah produk dulu.',
                                 style: TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
                               )
                             else
@@ -632,7 +656,8 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                       (p) => DropdownMenuItem(
                                         value: p,
                                         child: Text(
-                                          '${p.nama} (Sisa: ${p.stok} ${p.satuan} • Modal: ${_formatRupiah(p.modal)})',
+                                          '${p.nama} (Sisa: ${p.stok} ${p.satuan})',
+                                          overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(fontSize: 12.5),
                                         ),
                                       ),
@@ -648,15 +673,77 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                 },
                               ),
                           ] else ...[
+                            if (isMobileDialog) ...[
+                              TextField(
+                                controller: namaBahanCtrl,
+                                decoration: InputDecoration(
+                                  labelText: 'Nama Bahan Baku / Kemasan',
+                                  hintText: 'Misal: Beras Pandan, Ayam Potong',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  isDense: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: satuanBahanCtrl,
+                                decoration: InputDecoration(
+                                  labelText: 'Satuan (kg/pack/liter)',
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  isDense: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ] else
+                              Row(
+                                children: [
+                                  Expanded(
+                                    flex: 3,
+                                    child: TextField(
+                                      controller: namaBahanCtrl,
+                                      decoration: InputDecoration(
+                                        labelText: 'Nama Bahan Baku / Kemasan',
+                                        hintText: 'Misal: Beras Pandan, Ayam Potong, Cup Plastik',
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        isDense: true,
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    flex: 1,
+                                    child: TextField(
+                                      controller: satuanBahanCtrl,
+                                      decoration: InputDecoration(
+                                        labelText: 'Satuan',
+                                        hintText: 'kg/pack',
+                                        filled: true,
+                                        fillColor: Colors.white,
+                                        isDense: true,
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+
+                          const SizedBox(height: 10),
+
+                          if (isMobileDialog) ...[
                             Row(
                               children: [
                                 Expanded(
-                                  flex: 3,
+                                  flex: 2,
                                   child: TextField(
-                                    controller: namaBahanCtrl,
+                                    controller: qtyCtrl,
+                                    keyboardType: TextInputType.number,
                                     decoration: InputDecoration(
-                                      labelText: 'Nama Bahan Baku / Kemasan',
-                                      hintText: 'Misal: Beras Pandan, Ayam Potong, Cup Plastik',
+                                      labelText: 'Qty',
                                       filled: true,
                                       fillColor: Colors.white,
                                       isDense: true,
@@ -666,12 +753,12 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  flex: 1,
+                                  flex: 3,
                                   child: TextField(
-                                    controller: satuanBahanCtrl,
+                                    controller: hargaBeliCtrl,
+                                    keyboardType: TextInputType.number,
                                     decoration: InputDecoration(
-                                      labelText: 'Satuan',
-                                      hintText: 'kg/pack',
+                                      labelText: 'Harga Beli (Rp)',
                                       filled: true,
                                       fillColor: Colors.white,
                                       isDense: true,
@@ -681,60 +768,71 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                 ),
                               ],
                             ),
-                          ],
-
-                          const SizedBox(height: 10),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 2,
-                                child: TextField(
-                                  controller: qtyCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: InputDecoration(
-                                    labelText: 'Qty Beli',
-                                    filled: true,
-                                    fillColor: Colors.white,
-                                    isDense: true,
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              height: 42,
+                              child: ElevatedButton.icon(
+                                onPressed: tambahBarisKeKeranjang,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF0F172A),
+                                  foregroundColor: Colors.white,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text('Tambah ke Nota', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                              ),
+                            ),
+                          ] else
+                            Row(
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: TextField(
+                                    controller: qtyCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      labelText: 'Qty Beli',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      isDense: true,
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 3,
-                                child: TextField(
-                                  controller: hargaBeliCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: InputDecoration(
-                                    labelText: 'Harga Beli Satuan (Rp)',
-                                    filled: true,
-                                    fillColor: Colors.white,
-                                    isDense: true,
-                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  flex: 3,
+                                  child: TextField(
+                                    controller: hargaBeliCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: InputDecoration(
+                                      labelText: 'Harga Beli Satuan (Rp)',
+                                      filled: true,
+                                      fillColor: Colors.white,
+                                      isDense: true,
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                height: 42,
-                                child: ElevatedButton.icon(
-                                  onPressed: tambahBarisKeKeranjang,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0F172A),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  height: 42,
+                                  child: ElevatedButton.icon(
+                                    onPressed: tambahBarisKeKeranjang,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF0F172A),
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                    icon: const Icon(Icons.add_rounded, size: 18),
+                                    label: const Text('Tambah', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                                   ),
-                                  icon: const Icon(Icons.add_rounded, size: 18),
-                                  label: const Text('Tambah', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
 
                           if (tipeItemBaru == 'produk_jual') ...[
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             InkWell(
                               onTap: () => setDialogState(() => updateHargaModal = !updateHargaModal),
                               child: Row(
@@ -772,14 +870,14 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                     const SizedBox(height: 6),
                     if (keranjangBelanja.isEmpty)
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: const Text(
-                          'Belum ada item ditambahkan. Pilih produk atau bahan baku di atas lalu klik "+ Tambah".',
+                          'Belum ada item ditambahkan. Pilih produk atau bahan baku di atas lalu klik "Tambah".',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                         ),
@@ -800,34 +898,41 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                                   child: Row(
                                     children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: item.isProdukJual
-                                              ? const Color(0xFFE0F2FE)
-                                              : const Color(0xFFFFF7ED),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          item.isProdukJual ? 'STOK JUAL' : 'BAHAN BAKU',
-                                          style: TextStyle(
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.bold,
-                                            color: item.isProdukJual
-                                                ? const Color(0xFF0284C7)
-                                                : const Color(0xFFEA580C),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              item.namaItem,
-                                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                                            Wrap(
+                                              spacing: 6,
+                                              runSpacing: 4,
+                                              crossAxisAlignment: WrapCrossAlignment.center,
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: item.isProdukJual
+                                                        ? const Color(0xFFE0F2FE)
+                                                        : const Color(0xFFFFF7ED),
+                                                    borderRadius: BorderRadius.circular(5),
+                                                  ),
+                                                  child: Text(
+                                                    item.isProdukJual ? 'STOK JUAL' : 'BAHAN BAKU',
+                                                    style: TextStyle(
+                                                      fontSize: 9,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: item.isProdukJual
+                                                          ? const Color(0xFF0284C7)
+                                                          : const Color(0xFFEA580C),
+                                                    ),
+                                                  ),
+                                                ),
+                                                Text(
+                                                  item.namaItem,
+                                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                                                ),
+                                              ],
                                             ),
+                                            const SizedBox(height: 2),
                                             Text(
                                               '${item.qty} ${item.satuan} x ${_formatRupiah(item.hargaBeliSatuan)}',
                                               style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
@@ -835,6 +940,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                                           ],
                                         ),
                                       ),
+                                      const SizedBox(width: 6),
                                       Text(
                                         _formatRupiah(item.subtotal),
                                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
@@ -863,7 +969,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                       controller: catatanCtrl,
                       decoration: InputDecoration(
                         labelText: 'Catatan Pembelian (Opsional)',
-                        hintText: 'Contoh: Belanja mingguan dapur / Nomor faktur supplier',
+                        hintText: 'Contoh: Belanja mingguan dapur',
                         isDense: true,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                       ),
@@ -881,13 +987,15 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Total Modal Belanja Dikeluarkan:',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
+                          const Expanded(
+                            child: Text(
+                              'Total Modal Belanja:',
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF166534)),
+                            ),
                           ),
                           Text(
                             _formatRupiah(totalNota),
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                            style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
                           ),
                         ],
                       ),
@@ -941,7 +1049,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-                label: const Text('Simpan Pembelian Stok', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text('Simpan Pembelian', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ],
           );
@@ -958,6 +1066,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1004,6 +1113,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                   (item) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Column(
@@ -1020,6 +1130,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                             ],
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           _formatRupiah(item.subtotal),
                           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
@@ -1069,8 +1180,10 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
   Widget _barisDetail(String label, String val, {bool isBold = false, Color? valueColor}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+        const SizedBox(width: 12),
         Flexible(
           child: Text(
             val,
@@ -1094,7 +1207,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
     required Color bgIcon,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -1110,12 +1223,12 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(color: bgIcon, borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 19, color: accentColor),
+            child: Icon(icon, size: 18, color: accentColor),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1124,15 +1237,15 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
                     nilai,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: accentColor),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: accentColor),
                   ),
                 ),
               ],
@@ -1147,20 +1260,24 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
     required String label,
     required bool aktif,
     required VoidCallback onTap,
+    bool fullWidth = false,
   }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        alignment: fullWidth ? Alignment.center : null,
+        padding: EdgeInsets.symmetric(horizontal: fullWidth ? 8 : 14, vertical: 9),
         decoration: BoxDecoration(
           color: aktif ? const Color(0xFF0B4B6C) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12.5,
+            fontSize: 12,
             fontWeight: FontWeight.bold,
             color: aktif ? Colors.white : const Color(0xFF475569),
           ),
@@ -1205,7 +1322,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(isScrollable ? 14 : 12),
       shrinkWrap: !isScrollable,
       physics: isScrollable ? const AlwaysScrollableScrollPhysics() : const NeverScrollableScrollPhysics(),
       itemCount: list.length,
@@ -1228,34 +1345,34 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 38,
+                    height: 38,
                     decoration: BoxDecoration(
                       color: const Color(0xFFE0F2FE),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.local_shipping_outlined, size: 20, color: Color(0xFF0284C7)),
+                    child: const Icon(Icons.local_shipping_outlined, size: 19, color: Color(0xFF0284C7)),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Wrap(
-                          spacing: 8,
+                          spacing: 6,
                           runSpacing: 4,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               po.id,
                               style: const TextStyle(
-                                fontSize: 12.5,
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF0B4B6C),
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(6),
@@ -1263,11 +1380,11 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                               ),
                               child: Text(
                                 po.namaSupplier,
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
                               ),
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
                                 color: po.metodeBayar.contains('Tempo')
                                     ? const Color(0xFFFEF3C7)
@@ -1277,7 +1394,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                               child: Text(
                                 po.metodeBayar,
                                 style: TextStyle(
-                                  fontSize: 10.5,
+                                  fontSize: 10,
                                   fontWeight: FontWeight.bold,
                                   color: po.metodeBayar.contains('Tempo')
                                       ? const Color(0xFFB45309)
@@ -1290,25 +1407,25 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                         const SizedBox(height: 6),
                         Text(
                           po.ringkasanItemText,
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${_formatTanggalJam(po.tanggal)} • Dicatat oleh: ${po.dicatatOleh}',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                          '${_formatTanggalJam(po.tanggal)} • ${po.dicatatOleh}',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      const Text('Total Modal', style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+                      const Text('Total', style: TextStyle(fontSize: 10, color: Color(0xFF64748B))),
                       const SizedBox(height: 2),
                       Text(
                         _formatRupiah(po.totalBelanja),
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0B4B6C)),
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0B4B6C)),
                       ),
                     ],
                   ),
@@ -1357,13 +1474,115 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.all(isScrollable ? 14 : 12),
       shrinkWrap: !isScrollable,
       physics: isScrollable ? const AlwaysScrollableScrollPhysics() : const NeverScrollableScrollPhysics(),
       itemCount: list.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final sup = list[index];
+
+        // MODE HP: Susunan vertikal agar nama & tombol tidak terjepit
+        if (!isScrollable) {
+          return Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF7ED),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.store_mall_directory_outlined, size: 20, color: Color(0xFFF26E11)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sup.nama,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                          ),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE0F2FE),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              sup.kategoriPemasok,
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF0284C7)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${sup.telepon.isEmpty ? "Tanpa No. Telp" : sup.telepon} • ${sup.alamat.isEmpty ? "Alamat belum diisi" : sup.alamat}',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 34,
+                        child: OutlinedButton.icon(
+                          onPressed: () => _bukaDialogSupplier(editSupplier: sup),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF0284C7),
+                            side: const BorderSide(color: Color(0xFFBAE6FD)),
+                            backgroundColor: const Color(0xFFF0F9FF),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 15),
+                          label: const Text('Edit', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 34,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          await _controller.hapusSupplier(sup.id);
+                          await _muatData();
+                          _tampilkanNotif('Supplier "${sup.nama}" dihapus.', isError: true);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFDC2626),
+                          side: const BorderSide(color: Color(0xFFFECACA)),
+                          backgroundColor: const Color(0xFFFEF2F2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                        label: const Text('Hapus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
+        // MODE DESKTOP / TABLET
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1584,7 +1803,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                   children: [
                     Expanded(
                       child: _buildKpiCard(
-                        label: 'Belanja Produk Jual',
+                        label: 'Belanja Produk',
                         nilai: _formatRupiah(_totalBelanjaProdukJual),
                         icon: Icons.inventory_2_outlined,
                         accentColor: const Color(0xFF059669),
@@ -1594,7 +1813,7 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _buildKpiCard(
-                        label: 'Belanja Bahan Baku',
+                        label: 'Bahan Baku',
                         nilai: _formatRupiah(_totalBelanjaBahanBaku),
                         icon: Icons.soup_kitchen_outlined,
                         accentColor: const Color(0xFFF26E11),
@@ -1617,16 +1836,22 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                     children: [
                       Row(
                         children: [
-                          _buildTabPill(
-                            label: 'Riwayat Pembelian (${_semuaPembelian.length})',
-                            aktif: _tabAktif == 0,
-                            onTap: () => setState(() => _tabAktif = 0),
+                          Expanded(
+                            child: _buildTabPill(
+                              label: 'Pembelian (${_semuaPembelian.length})',
+                              aktif: _tabAktif == 0,
+                              onTap: () => setState(() => _tabAktif = 0),
+                              fullWidth: true,
+                            ),
                           ),
                           const SizedBox(width: 8),
-                          _buildTabPill(
-                            label: 'Data Supplier (${_semuaSupplier.length})',
-                            aktif: _tabAktif == 1,
-                            onTap: () => setState(() => _tabAktif = 1),
+                          Expanded(
+                            child: _buildTabPill(
+                              label: 'Supplier (${_semuaSupplier.length})',
+                              aktif: _tabAktif == 1,
+                              onTap: () => setState(() => _tabAktif = 1),
+                              fullWidth: true,
+                            ),
                           ),
                         ],
                       ),
@@ -1683,7 +1908,6 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. HEADER & TOMBOL AKSI
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1724,7 +1948,6 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
 
                 const SizedBox(height: 16),
 
-                // 2. KARTU RINGKASAN MODAL KULAKAN (3 KARTU)
                 Row(
                   children: [
                     Expanded(
@@ -1762,7 +1985,6 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
                 const SizedBox(height: 16),
                 notifBanner,
 
-                // 3. TAB PILIHAN & PENCARIAN
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(
@@ -1819,7 +2041,6 @@ class _AdminPembelianViewState extends State<AdminPembelianView> {
 
                 const SizedBox(height: 14),
 
-                // 4. KONTEN UTAMA MEMBENTANG PENUH KE BAWAH
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(

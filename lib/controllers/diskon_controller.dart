@@ -69,6 +69,6 @@ class DiskonController {
       where: 'id = ?',
       whereArgs: [id],
     );
-    SheetsSyncService.instance.jadwalkanSyncDiskon();
+    SheetsSyncService.instance.jadwalkanSyncDiskon(allowEmpty: true);
   }
 }

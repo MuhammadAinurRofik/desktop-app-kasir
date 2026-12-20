@@ -56,6 +56,7 @@ class SheetsSyncService {
     'Total Bayar (Rp)',
     'Total Modal (Rp)',
     'Laba Bersih (Rp)',
+    'Data JSON Item (Sistem)',
   ];
 
   static const List<String> _headersPengeluaran = [
@@ -88,6 +89,7 @@ class SheetsSyncService {
     'Total Belanja Modal (Rp)',
     'Catatan',
     'Dicatat Oleh',
+    'Data JSON Item (Sistem)',
   ];
 
   static const List<String> _headersRefund = [
@@ -247,6 +249,33 @@ class SheetsSyncService {
         takaran_per_porsi REAL NOT NULL
       )
     ''');
+  }
+
+  // Helper konversi daftar DetailLaporanModel ke JSON string untuk disimpan di Google Sheets
+  String _encodeDetailItems(List<DetailLaporanModel> items) {
+    final listMap = items.map((e) => e.toMap()).toList();
+    return jsonEncode(listMap);
+  }
+
+  // Helper parsing JSON string dari Google Sheets kembali menjadi List<DetailLaporanModel>
+  List<DetailLaporanModel> _decodeDetailItems(String jsonRaw) {
+    final trimmed = jsonRaw.trim();
+    if (!trimmed.startsWith('[')) return [];
+    try {
+      final dynamic decoded = jsonDecode(trimmed);
+      if (decoded is! List) return [];
+      final List<DetailLaporanModel> hasil = [];
+      for (final item in decoded) {
+        if (item is Map) {
+          hasil.add(
+            DetailLaporanModel.fromMap(Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+      return hasil;
+    } catch (_) {
+      return [];
+    }
   }
 
   // =========================================================================
@@ -504,6 +533,7 @@ class SheetsSyncService {
           final int diskonCloud;
           final int totalOmzet;
           final int totalModal;
+          final String jsonItemsRaw;
 
           if (isFormatTerurut) {
             pelangganCloud = row[3].toString().trim();
@@ -521,6 +551,7 @@ class SheetsSyncService {
             totalModal = modalRaw > 0
                 ? modalRaw
                 : (totalOmzet - labaRaw).clamp(0, subtotalAsli);
+            jsonItemsRaw = row.length >= 14 ? row[13].toString().trim() : '';
           } else {
             pelangganCloud = 'Pelanggan Umum';
             metodeBayar = row[3].toString();
@@ -535,58 +566,62 @@ class SheetsSyncService {
             final subtotalAsli =
                 totalOmzet + (diskonCloud > 0 ? diskonCloud : 0);
             totalModal = (totalOmzet - labaBersih).clamp(0, subtotalAsli);
+            jsonItemsRaw = '';
           }
 
           final subtotalAsli = totalOmzet + (diskonCloud > 0 ? diskonCloud : 0);
-          final List<DetailLaporanModel> detailItems = [];
+          List<DetailLaporanModel> detailItems = _decodeDetailItems(jsonItemsRaw);
 
-          if (isFormatTerurut &&
-              (komponenJasaCloud > 0 || komponenBarangCloud > 0)) {
-            if (komponenJasaCloud > 0) {
-              detailItems.add(
-                DetailLaporanModel(
-                  tipeItem: 'jasa',
-                  kodeItem: 'CLOUD-JASA',
-                  namaItem: komponenBarangCloud == 0 && rincianStr.isNotEmpty
-                      ? rincianStr
-                      : 'Layanan Jasa ($rincianStr)',
-                  qty: 1,
-                  satuan: 'paket',
-                  hargaModal: 0,
-                  hargaJual: komponenJasaCloud,
-                  hargaFleksibel: false,
-                ),
-              );
-            }
-            if (komponenBarangCloud > 0) {
+          // Jika kolom JSON kosong (data transaksi lama), gunakan fallback paket
+          if (detailItems.isEmpty) {
+            if (isFormatTerurut &&
+                (komponenJasaCloud > 0 || komponenBarangCloud > 0)) {
+              if (komponenJasaCloud > 0) {
+                detailItems.add(
+                  DetailLaporanModel(
+                    tipeItem: 'jasa',
+                    kodeItem: 'CLOUD-JASA',
+                    namaItem: komponenBarangCloud == 0 && rincianStr.isNotEmpty
+                        ? rincianStr
+                        : 'Layanan Jasa ($rincianStr)',
+                    qty: 1,
+                    satuan: 'paket',
+                    hargaModal: 0,
+                    hargaJual: komponenJasaCloud,
+                    hargaFleksibel: false,
+                  ),
+                );
+              }
+              if (komponenBarangCloud > 0) {
+                detailItems.add(
+                  DetailLaporanModel(
+                    tipeItem: 'produk',
+                    kodeItem: 'CLOUD-BRG',
+                    namaItem: komponenJasaCloud == 0 && rincianStr.isNotEmpty
+                        ? rincianStr
+                        : 'Produk Barang ($rincianStr)',
+                    qty: 1,
+                    satuan: 'paket',
+                    hargaModal: totalModal,
+                    hargaJual: komponenBarangCloud,
+                    hargaFleksibel: false,
+                  ),
+                );
+              }
+            } else {
               detailItems.add(
                 DetailLaporanModel(
                   tipeItem: 'produk',
-                  kodeItem: 'CLOUD-BRG',
-                  namaItem: komponenJasaCloud == 0 && rincianStr.isNotEmpty
-                      ? rincianStr
-                      : 'Produk Barang ($rincianStr)',
+                  kodeItem: 'CLOUD',
+                  namaItem: rincianStr.isEmpty ? 'Transaksi Kasir' : rincianStr,
                   qty: 1,
                   satuan: 'paket',
                   hargaModal: totalModal,
-                  hargaJual: komponenBarangCloud,
+                  hargaJual: subtotalAsli,
                   hargaFleksibel: false,
                 ),
               );
             }
-          } else {
-            detailItems.add(
-              DetailLaporanModel(
-                tipeItem: 'produk',
-                kodeItem: 'CLOUD',
-                namaItem: rincianStr.isEmpty ? 'Transaksi Kasir' : rincianStr,
-                qty: 1,
-                satuan: 'paket',
-                hargaModal: totalModal,
-                hargaJual: subtotalAsli,
-                hargaFleksibel: false,
-              ),
-            );
           }
 
           final notaBaru = LaporanModel(
@@ -932,6 +967,7 @@ class SheetsSyncService {
           final total = int.tryParse(row[5].toString()) ?? 0;
           final catatan = row.length >= 7 ? row[6].toString().trim() : '';
           final pencatat = row.length >= 8 ? row[7].toString().trim() : 'Admin';
+          final jsonItemsRaw = row.length >= 9 ? row[8].toString().trim() : '';
 
           await sqfliteDb.insert(
             'pembelian_stok',
@@ -949,19 +985,42 @@ class SheetsSyncService {
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
 
-          await sqfliteDb.insert(
-            'detail_pembelian_stok',
-            DetailPembelianModel(
-              pembelianId: id,
-              tipeItem: 'bahan_baku',
-              kodeItem: 'CLOUD-PO',
-              namaItem:
-                  rincianStr.isEmpty ? 'Belanja Stok & Bahan' : rincianStr,
-              satuan: 'paket',
-              qty: 1,
-              hargaBeliSatuan: total,
-            ).toMap(),
-          );
+          bool berhasilParseJson = false;
+          if (jsonItemsRaw.startsWith('[')) {
+            try {
+              final dynamic decodedItems = jsonDecode(jsonItemsRaw);
+              if (decodedItems is List && decodedItems.isNotEmpty) {
+                for (final item in decodedItems) {
+                  if (item is Map) {
+                    final mapItem = Map<String, dynamic>.from(item);
+                    mapItem['pembelian_id'] = id;
+                    await sqfliteDb.insert(
+                      'detail_pembelian_stok',
+                      DetailPembelianModel.fromMap(mapItem).toMap(),
+                    );
+                  }
+                }
+                berhasilParseJson = true;
+              }
+            } catch (_) {}
+          }
+
+          // Fallback jika nota lama belum memiliki kolom JSON
+          if (!berhasilParseJson) {
+            await sqfliteDb.insert(
+              'detail_pembelian_stok',
+              DetailPembelianModel(
+                pembelianId: id,
+                tipeItem: 'bahan_baku',
+                kodeItem: 'CLOUD-PO',
+                namaItem:
+                    rincianStr.isEmpty ? 'Belanja Stok & Bahan' : rincianStr,
+                satuan: 'paket',
+                qty: 1,
+                hargaBeliSatuan: total,
+              ).toMap(),
+            );
+          }
         }
 
         for (final lokal in lokalPembelian) {
@@ -1457,9 +1516,6 @@ class SheetsSyncService {
             daftarRefund.where((r) => r.idLaporan == lap.noNota).toList();
         final totalRefund =
             refundNota.fold<int>(0, (sum, r) => sum + r.nominalRefund);
-        final hppKembali = refundNota
-            .where((r) => r.kembalikanStok)
-            .fold<int>(0, (sum, r) => sum + r.hppRefund);
 
         final ringkasanItem = lap.items
             .map((i) => '${i.namaItem} (${i.qty} ${i.satuan})')
@@ -1470,19 +1526,21 @@ class SheetsSyncService {
         final potongan =
             (subtotalAsli - lap.totalBayar).clamp(0, subtotalAsli);
 
-        final totalBayarAkhir =
-            (lap.totalBayar - totalRefund).clamp(0, lap.totalBayar);
-        final totalModalAkhir =
-            (lap.totalModal - hppKembali).clamp(0, lap.totalModal);
-        final labaBersih = totalBayarAkhir - totalModalAkhir;
+        // Simpan nilai ASLI transaksi sebelum refund agar saat ditarik ulang
+        // selisih refund tidak terbaca sebagai Diskon dan tidak terpotong 2x
+        final totalBayarAsli = lap.totalBayar;
+        final totalModalAsli = lap.totalModal;
+        final labaBersihAsli = totalBayarAsli - totalModalAsli;
 
         String catatanFinal =
             lap.catatan.trim().isEmpty ? '-' : lap.catatan.trim();
-        if (totalRefund > 0) {
+        if (totalRefund > 0 && !catatanFinal.contains('REFUND')) {
           final infoRefund = 'REFUND -Rp $totalRefund';
           catatanFinal =
               catatanFinal == '-' ? infoRefund : '$catatanFinal | $infoRefund';
         }
+
+        final dataJsonItem = _encodeDetailItems(lap.items);
 
         return [
           lap.noNota,
@@ -1497,9 +1555,10 @@ class SheetsSyncService {
           jasa,
           barang,
           potongan,
-          totalBayarAkhir,
-          totalModalAkhir,
-          labaBersih,
+          totalBayarAsli,
+          totalModalAsli,
+          labaBersihAsli,
+          dataJsonItem,
         ];
       }).toList();
 
@@ -1691,6 +1750,9 @@ class SheetsSyncService {
       if (daftarPembelian.isEmpty && !allowEmpty) return null;
 
       final pembelianRows = daftarPembelian.map((p) {
+        final dataJsonItem =
+            jsonEncode(p.items.map((item) => item.toMap()).toList());
+
         return [
           p.id,
           p.tanggal.toIso8601String(),
@@ -1700,6 +1762,7 @@ class SheetsSyncService {
           p.totalBelanja,
           p.catatan.trim().isEmpty ? '-' : p.catatan.trim(),
           p.dicatatOleh,
+          dataJsonItem,
         ];
       }).toList();
 
@@ -1950,10 +2013,13 @@ class SheetsSyncService {
     int totalModal = 0,
     String namaPelanggan = 'Pelanggan Umum',
     String catatan = '',
+    List<DetailLaporanModel> items = const [],
   }) async {
     if (!await _pastikanUrlSiap()) return false;
 
     try {
+      final dataJsonItem = items.isNotEmpty ? _encodeDetailItems(items) : '';
+
       final response = await http
           .post(
             Uri.parse(webhookUrl.trim()),
@@ -1979,6 +2045,7 @@ class SheetsSyncService {
                   totalBelanja,
                   totalModal,
                   totalLaba,
+                  dataJsonItem,
                 ]
               ],
             }),

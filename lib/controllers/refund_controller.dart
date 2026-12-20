@@ -65,6 +65,8 @@ class RefundController {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
 
+    bool adaBahanBakuBerubah = false;
+
     // Jika opsi "Kembalikan ke Stok" dicentang
     if (refund.kembalikanStok && refund.kodeProduk.trim().isNotEmpty) {
       await _resepController.pastikanTabelAda(db);
@@ -100,6 +102,7 @@ class RefundController {
             where: 'id = ?',
             whereArgs: [bahanId],
           );
+          adaBahanBakuBerubah = true;
         }
       } else {
         // Mode Ritel / Produk biasa: kembalikan stok produk langsung via DatabaseService
@@ -130,11 +133,14 @@ class RefundController {
       }
     }
 
-    // Otomatis sinkronkan Refund, Transaksi, dan Stok ke Google Sheets
+    // Otomatis sinkronkan Refund, Transaksi, Stok, dan Bahan Baku ke Google Sheets
     SheetsSyncService.instance.jadwalkanSyncRefund();
     SheetsSyncService.instance.jadwalkanSyncTransaksi();
     if (refund.kembalikanStok) {
       SheetsSyncService.instance.jadwalkanSyncStok();
+      if (adaBahanBakuBerubah) {
+        SheetsSyncService.instance.jadwalkanSyncBahanBaku();
+      }
     }
 
     return null;

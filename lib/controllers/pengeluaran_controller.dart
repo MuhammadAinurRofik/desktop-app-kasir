@@ -127,6 +127,6 @@ class PengeluaranController {
       whereArgs: [item.id],
     );
 
-    SheetsSyncService.instance.jadwalkanSyncPengeluaran();
+    SheetsSyncService.instance.jadwalkanSyncPengeluaran(allowEmpty: true);
   }
 }

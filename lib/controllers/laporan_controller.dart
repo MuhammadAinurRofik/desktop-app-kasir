@@ -21,7 +21,7 @@ class LaporanController {
 
   Future<void> hapusNota(int id) async {
     await _dbService.deleteLaporan(id);
-    SheetsSyncService.instance.jadwalkanSyncTransaksi();
+    SheetsSyncService.instance.jadwalkanSyncTransaksi(allowEmpty: true);
   }
 
   String _formatAngka(int angka) {

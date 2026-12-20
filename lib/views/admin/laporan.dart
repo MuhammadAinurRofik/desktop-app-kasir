@@ -262,15 +262,18 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 8),
+        titlePadding: const EdgeInsets.fromLTRB(20, 16, 12, 6),
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Expanded(
               child: Text(
                 'Detail Nota & Rincian Transaksi',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
+                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold, color: Color(0xFF0A0A0A)),
               ),
             ),
             IconButton(
@@ -283,7 +286,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
           width: 480,
           child: SingleChildScrollView(
             child: Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(14),
@@ -313,18 +316,18 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                       style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                     ),
                   ],
-                  const SizedBox(height: 14),
-                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
                   const SizedBox(height: 12),
+                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
+                  const SizedBox(height: 10),
 
                   _barisInfo('No. Nota', nota.noNota, isBold: true),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   _barisInfo('Waktu Transaksi', _formatTanggalJam(nota.tanggal)),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   _barisInfo('Kasir', nota.namaKasir),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   _barisInfo('Pelanggan', nota.namaPelanggan),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 5),
                   _barisInfo('Metode Bayar', nota.metodeBayar),
 
                   const SizedBox(height: 12),
@@ -335,71 +338,78 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                     'RINCIAN JASA & PRODUK',
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   ...nota.items.map(
-                    (item) => Padding(
+                    (item) => Container(
+                      margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      decoration: const BoxDecoration(
+                        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.namaItem,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0F172A),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
+                          Text(
+                            item.namaItem,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.35,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
                                   '${item.qty} ${item.satuan} x ${_formatRupiah(item.hargaJual)}',
                                   style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
                                 ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _formatRupiah(item.subtotal),
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                          ),
-                          if (widget.bolehProsesRefund) ...[
-                            const SizedBox(width: 8),
-                            InkWell(
-                              onTap: () {
-                                Navigator.pop(ctx);
-                                _bukaDialogRefundItem(nota: nota, item: item);
-                              },
-                              borderRadius: BorderRadius.circular(8),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEF2F2),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFFCA5A5)),
-                                ),
-                                child: const Text(
-                                  'Refund',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFFDC2626),
-                                  ),
+                              ),
+                              Text(
+                                _formatRupiah(item.subtotal),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF0F172A),
                                 ),
                               ),
-                            ),
-                          ],
+                              if (widget.bolehProsesRefund) ...[
+                                const SizedBox(width: 8),
+                                InkWell(
+                                  onTap: () {
+                                    Navigator.pop(ctx);
+                                    _bukaDialogRefundItem(nota: nota, item: item);
+                                  },
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                                    ),
+                                    child: const Text(
+                                      'Refund',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: Color(0xFFDC2626),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ],
                       ),
                     ),
                   ),
 
                   if (listRefundNota.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
@@ -477,10 +487,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                     ),
                   ],
 
-                  const SizedBox(height: 12),
-                  const Divider(height: 1, color: Color(0xFFCBD5E1)),
-                  const SizedBox(height: 12),
-
+                  const SizedBox(height: 8),
                   _barisInfo('Komponen Jasa', _formatRupiah(nota.komponenJasa)),
                   const SizedBox(height: 4),
                   _barisInfo('Komponen Barang', _formatRupiah(nota.komponenBarang)),
@@ -535,26 +542,48 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
           ),
         ),
         actions: [
-          if (nota.id != null)
-            TextButton.icon(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
-                await _controller.hapusNota(nota.id!);
-                await _muatData();
-                _tampilkanNotif('Nota "${nota.noNota}" berhasil dihapus.', isError: true);
-              },
-              icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFDC2626)),
-              label: const Text('Hapus Nota', style: TextStyle(color: Color(0xFFDC2626))),
-            ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF3C4E4C),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('Tutup'),
+          Row(
+            children: [
+              if (nota.id != null) ...[
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await SheetsSyncService.instance.tarikDataDariSheets(paksa: true);
+                        await _controller.hapusNota(nota.id!);
+                        await _muatData();
+                        _tampilkanNotif('Nota "${nota.noNota}" berhasil dihapus.', isError: true);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFDC2626),
+                        side: const BorderSide(color: Color(0xFFFECACA)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                      label: const Text('Hapus Nota', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF3C4E4C),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Tutup', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -570,6 +599,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
   }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: TextStyle(fontSize: fontSize, color: const Color(0xFF64748B))),
         const SizedBox(width: 8),
@@ -604,6 +634,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
         icon: Icons.payments_outlined,
         accentColor: const Color(0xFF0F172A),
         bgIcon: const Color(0xFFF1F5F9),
+        isCompact: isCompact,
       ),
       _buildKpiCard(
         label: 'Jasa / Barang',
@@ -611,13 +642,15 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
         icon: Icons.handyman_outlined,
         accentColor: const Color(0xFF0284C7),
         bgIcon: const Color(0xFFE0F2FE),
+        isCompact: isCompact,
       ),
       _buildKpiCard(
-        label: 'Pengeluaran & Stok Keluar',
+        label: isCompact ? 'Pengeluaran' : 'Pengeluaran & Stok Keluar',
         nilai: '-${_formatRupiah(totalBiaya)}',
         icon: Icons.trending_down_rounded,
         accentColor: const Color(0xFFDC2626),
         bgIcon: const Color(0xFFFEF2F2),
+        isCompact: isCompact,
       ),
       _buildKpiCard(
         label: 'Laba Bersih Riil',
@@ -625,6 +658,7 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
         icon: Icons.trending_up_rounded,
         accentColor: labaBersihRiil >= 0 ? const Color(0xFF059669) : const Color(0xFFDC2626),
         bgIcon: labaBersihRiil >= 0 ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+        isCompact: isCompact,
       ),
     ];
 
@@ -669,7 +703,70 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
     required IconData icon,
     required Color accentColor,
     required Color bgIcon,
+    bool isCompact = false,
   }) {
+    if (isCompact) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.02),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: bgIcon,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, size: 15, color: accentColor),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                nilai,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: accentColor,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -1002,13 +1099,15 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
               backgroundColor: const Color(0xFF0D9468),
               foregroundColor: Colors.white,
               elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            icon: const Icon(Icons.table_chart_outlined, size: 18),
-            label: const Text(
-              'Ekspor Excel (.xlsx)',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+            icon: const Icon(Icons.table_chart_outlined, size: 17),
+            label: Text(
+              isCompact ? 'Ekspor Excel' : 'Ekspor Excel (.xlsx)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
             ),
           ),
         );
@@ -1021,12 +1120,14 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
               backgroundColor: const Color(0xFFBE123C),
               foregroundColor: Colors.white,
               elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 16),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
             label: const Text(
               'Ekspor PDF',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
             ),
           ),

@@ -278,9 +278,13 @@ class _AdminJasaViewState extends State<AdminJasaView> {
 
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
-              titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
+              titlePadding: const EdgeInsets.fromLTRB(20, 18, 12, 10),
+              contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -487,64 +491,92 @@ class _AdminJasaViewState extends State<AdminJasaView> {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal',
-                      style: TextStyle(color: Color(0xFF475569))),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    await SheetsSyncService.instance
-                        .tarikDataDariSheets(paksa: true);
-
-                    final hargaAngka = int.tryParse(hargaCtrl.text) ?? 0;
-                    String? err;
-                    if (isEdit) {
-                      err = await _jasaController.editJasa(
-                        JasaModel(
-                          id: itemEdit.id,
-                          kode: itemEdit.kode,
-                          nama: namaCtrl.text.trim(),
-                          satuan: satuanTerpilih,
-                          ketentuanKasir: ketentuanCtrl.text.trim().isEmpty
-                              ? (hargaFleksibel
-                                  ? 'Bisa disesuaikan di kasir'
-                                  : 'Harga mati di kasir')
-                              : ketentuanCtrl.text.trim(),
-                          harga: hargaAngka,
-                          hargaFleksibel: hargaFleksibel,
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF475569),
+                            side: const BorderSide(color: Color(0xFFCBD5E1)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Batal',
+                              style: TextStyle(fontWeight: FontWeight.w600)),
                         ),
-                      );
-                    } else {
-                      err = await _jasaController.tambahJasa(
-                        nama: namaCtrl.text,
-                        satuan: satuanTerpilih,
-                        ketentuanKasir: ketentuanCtrl.text,
-                        harga: hargaAngka,
-                        hargaFleksibel: hargaFleksibel,
-                      );
-                    }
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 42,
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            await SheetsSyncService.instance
+                                .tarikDataDariSheets(paksa: true);
 
-                    if (err != null) {
-                      setStateDialog(() => errorModal = err);
-                      return;
-                    }
+                            final hargaAngka =
+                                int.tryParse(hargaCtrl.text) ?? 0;
+                            String? err;
+                            if (isEdit) {
+                              err = await _jasaController.editJasa(
+                                JasaModel(
+                                  id: itemEdit.id,
+                                  kode: itemEdit.kode,
+                                  nama: namaCtrl.text.trim(),
+                                  satuan: satuanTerpilih,
+                                  ketentuanKasir:
+                                      ketentuanCtrl.text.trim().isEmpty
+                                          ? (hargaFleksibel
+                                              ? 'Bisa disesuaikan di kasir'
+                                              : 'Harga mati di kasir')
+                                          : ketentuanCtrl.text.trim(),
+                                  harga: hargaAngka,
+                                  hargaFleksibel: hargaFleksibel,
+                                ),
+                              );
+                            } else {
+                              err = await _jasaController.tambahJasa(
+                                nama: namaCtrl.text,
+                                satuan: satuanTerpilih,
+                                ketentuanKasir: ketentuanCtrl.text,
+                                harga: hargaAngka,
+                                hargaFleksibel: hargaFleksibel,
+                              );
+                            }
 
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    await _muatData();
-                    _tampilkanNotif(
-                      isEdit
-                          ? 'Layanan "${namaCtrl.text.trim()}" berhasil diperbarui.'
-                          : 'Layanan "${namaCtrl.text.trim()}" berhasil ditambahkan.',
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: Text(isEdit ? 'Simpan Perubahan' : 'Simpan Layanan'),
+                            if (err != null) {
+                              setStateDialog(() => errorModal = err);
+                              return;
+                            }
+
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _muatData();
+                            _tampilkanNotif(
+                              isEdit
+                                  ? 'Layanan "${namaCtrl.text.trim()}" berhasil diperbarui.'
+                                  : 'Layanan "${namaCtrl.text.trim()}" berhasil ditambahkan.',
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(
+                            isEdit ? 'Simpan Perubahan' : 'Simpan Layanan',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -560,6 +592,8 @@ class _AdminJasaViewState extends State<AdminJasaView> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Hapus Layanan Jasa?',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -568,30 +602,51 @@ class _AdminJasaViewState extends State<AdminJasaView> {
           style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child:
-                const Text('Batal', style: TextStyle(color: Color(0xFF475569))),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (item.id != null) {
-                await SheetsSyncService.instance
-                    .tarikDataDariSheets(paksa: true);
-                await _jasaController.hapusJasa(item.id!);
-                await _muatData();
-                _tampilkanNotif('Layanan "${item.nama}" telah dihapus.',
-                    isError: true);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('Ya, Hapus'),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF475569),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Batal'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      if (item.id != null) {
+                        await SheetsSyncService.instance
+                            .tarikDataDariSheets(paksa: true);
+                        await _jasaController.hapusJasa(item.id!);
+                        await _muatData();
+                        _tampilkanNotif('Layanan "${item.nama}" telah dihapus.',
+                            isError: true);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFDC2626),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Ya, Hapus'),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -610,8 +665,8 @@ class _AdminJasaViewState extends State<AdminJasaView> {
   }) {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 16 : 22,
-        vertical: compact ? 14 : 18,
+        horizontal: compact ? 14 : 22,
+        vertical: compact ? 13 : 18,
       ),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -637,32 +692,36 @@ class _AdminJasaViewState extends State<AdminJasaView> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: compact ? 11 : 12,
                     fontWeight: FontWeight.w600,
                     color: judulColor,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  nilai,
-                  style: TextStyle(
-                    fontSize: compact ? 19 : 21,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0A0A0A),
+                const SizedBox(height: 5),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    nilai,
+                    style: TextStyle(
+                      fontSize: compact ? 16.5 : 21,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0A0A0A),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Container(
-            width: 38,
-            height: 38,
+            width: compact ? 34 : 38,
+            height: compact ? 34 : 38,
             decoration: BoxDecoration(
               color: iconBg,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 19, color: iconColor),
+            child: Icon(icon, size: compact ? 17 : 19, color: iconColor),
           ),
         ],
       ),
@@ -751,9 +810,7 @@ class _AdminJasaViewState extends State<AdminJasaView> {
               ),
             ],
           ),
-
           const SizedBox(height: 10),
-
           Text(
             item.nama,
             style: const TextStyle(
@@ -762,9 +819,7 @@ class _AdminJasaViewState extends State<AdminJasaView> {
               color: Color(0xFF0F172A),
             ),
           ),
-
           const SizedBox(height: 6),
-
           Text.rich(
             TextSpan(
               style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
@@ -779,9 +834,7 @@ class _AdminJasaViewState extends State<AdminJasaView> {
               ],
             ),
           ),
-
           const SizedBox(height: 12),
-
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -1094,26 +1147,34 @@ class _AdminJasaViewState extends State<AdminJasaView> {
                   compact: true,
                 ),
                 const SizedBox(height: 10),
-                _buildStatCardBox(
-                  judul: 'Jasa tarif tetap (Terkunci)',
-                  judulColor: const Color(0xFF4F46E5),
-                  nilai: '$_jumlahTarifTetap Layanan',
-                  icon: Icons.lock_outline_rounded,
-                  iconBg: const Color(0xFFEEF2FF),
-                  iconColor: const Color(0xFF4F46E5),
-                  borderColor: const Color(0xFFC7D2FE),
-                  compact: true,
-                ),
-                const SizedBox(height: 10),
-                _buildStatCardBox(
-                  judul: 'Jasa tarif custom (Fleksibel)',
-                  judulColor: const Color(0xFFD97706),
-                  nilai: '$_jumlahTarifCustom Layanan',
-                  icon: Icons.tune_rounded,
-                  iconBg: const Color(0xFFFEF3C7),
-                  iconColor: const Color(0xFFD97706),
-                  borderColor: const Color(0xFFFDE68A),
-                  compact: true,
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildStatCardBox(
+                        judul: 'Tarif Tetap',
+                        judulColor: const Color(0xFF4F46E5),
+                        nilai: '$_jumlahTarifTetap',
+                        icon: Icons.lock_outline_rounded,
+                        iconBg: const Color(0xFFEEF2FF),
+                        iconColor: const Color(0xFF4F46E5),
+                        borderColor: const Color(0xFFC7D2FE),
+                        compact: true,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildStatCardBox(
+                        judul: 'Tarif Custom',
+                        judulColor: const Color(0xFFD97706),
+                        nilai: '$_jumlahTarifCustom',
+                        icon: Icons.tune_rounded,
+                        iconBg: const Color(0xFFFEF3C7),
+                        iconColor: const Color(0xFFD97706),
+                        borderColor: const Color(0xFFFDE68A),
+                        compact: true,
+                      ),
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: 14),

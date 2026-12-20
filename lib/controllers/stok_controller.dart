@@ -198,7 +198,7 @@ class StokController {
       }
     }
     await _dbService.deleteStok(item.id!);
-    SheetsSyncService.instance.jadwalkanSyncStok();
+    SheetsSyncService.instance.jadwalkanSyncStok(allowEmpty: true);
   }
 
   String _buatPrefixOtomatis(String kategori) {

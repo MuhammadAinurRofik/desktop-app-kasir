@@ -77,7 +77,7 @@ class PembelianController {
     final db = await _dbService.database;
     await pastikanTabelAda(db);
     await db.delete('supplier', where: 'id = ?', whereArgs: [id]);
-    SheetsSyncService.instance.jadwalkanSyncSupplier();
+    SheetsSyncService.instance.jadwalkanSyncSupplier(allowEmpty: true);
   }
 
   // =========================================================================
@@ -284,6 +284,6 @@ class PembelianController {
     if (adaPerubahanBahanBaku) {
       SheetsSyncService.instance.jadwalkanSyncBahanBaku();
     }
-    SheetsSyncService.instance.jadwalkanSyncPembelian();
+    SheetsSyncService.instance.jadwalkanSyncPembelian(allowEmpty: true);
   }
 }
