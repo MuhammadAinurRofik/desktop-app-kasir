@@ -340,72 +340,132 @@ class _AdminLaporanViewState extends State<AdminLaporanView> {
                   ),
                   const SizedBox(height: 10),
                   ...nota.items.map(
-                    (item) => Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.only(bottom: 10),
-                      decoration: const BoxDecoration(
-                        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.namaItem,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              height: 1.35,
-                              color: Color(0xFF0F172A),
-                            ),
+                    (item) {
+                      final qtyRefund = listRefundNota
+                          .where((r) =>
+                              r.kodeProduk == item.kodeItem &&
+                              r.namaProduk == item.namaItem)
+                          .fold<int>(0, (sum, r) => sum + r.qtyRefund);
+                      final qtySisa = (item.qty - qtyRefund).clamp(0, item.qty);
+                      final subtotalSisa = qtySisa * item.hargaJual;
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.only(bottom: 10),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: Color(0xFFE2E8F0)),
                           ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${item.qty} ${item.satuan} x ${_formatRupiah(item.hargaJual)}',
-                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
-                                ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.namaItem,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                height: 1.35,
+                                decoration: qtySisa == 0
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                                color: qtySisa == 0
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF0F172A),
                               ),
-                              Text(
-                                _formatRupiah(item.subtotal),
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF0F172A),
-                                ),
-                              ),
-                              if (widget.bolehProsesRefund) ...[
-                                const SizedBox(width: 8),
-                                InkWell(
-                                  onTap: () {
-                                    Navigator.pop(ctx);
-                                    _bukaDialogRefundItem(nota: nota, item: item);
-                                  },
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF2F2),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFFFCA5A5)),
-                                    ),
-                                    child: const Text(
-                                      'Refund',
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFFDC2626),
-                                      ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '$qtySisa ${item.satuan} x ${_formatRupiah(item.hargaJual)}'
+                                    '${qtyRefund > 0 && qtySisa > 0 ? ' (awal ${item.qty})' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      decoration: qtySisa == 0
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      color: qtySisa == 0
+                                          ? const Color(0xFFDC2626)
+                                          : const Color(0xFF64748B),
                                     ),
                                   ),
                                 ),
+                                Text(
+                                  _formatRupiah(subtotalSisa),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    decoration: qtySisa == 0
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: qtySisa == 0
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                if (widget.bolehProsesRefund) ...[
+                                  const SizedBox(width: 8),
+                                  if (qtySisa > 0)
+                                    InkWell(
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        _bukaDialogRefundItem(
+                                          nota: nota,
+                                          item: item,
+                                        );
+                                      },
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEF2F2),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          border: Border.all(
+                                            color: const Color(0xFFFCA5A5),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Refund',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEE2E2),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Habis Direfund',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFB91C1C),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
 
                   if (listRefundNota.isNotEmpty) ...[

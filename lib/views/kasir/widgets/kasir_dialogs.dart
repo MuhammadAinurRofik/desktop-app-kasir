@@ -2044,93 +2044,130 @@ class KasirDialogs {
                       _barisStruk('Pelanggan', nota.namaPelanggan),
                       const Divider(height: 20),
                       ...nota.items.map(
-                        (i) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${i.qty}x ${i.namaItem}',
-                                  style: const TextStyle(
-                                      fontSize: 12, color: Color(0xFF334155)),
-                                ),
-                              ),
-                              Text(
-                                KasirTheme.formatRupiah(i.subtotal),
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w600),
-                              ),
-                              if (bolehProsesRefund) ...[
-                                const SizedBox(width: 8),
-                                InkWell(
-                                  onTap: () async {
-                                    final sudahDirefundQty = listRefundNota
-                                        .where((r) =>
-                                            r.kodeProduk == i.kodeItem &&
-                                            r.namaProduk == i.namaItem)
-                                        .fold<int>(
-                                            0, (sum, r) => sum + r.qtyRefund);
-                                    final sisaQty = i.qty - sudahDirefundQty;
-                                    if (sisaQty <= 0) {
-                                      onNotify(
-                                        'Item "${i.namaItem}" pada nota ini sudah direfund seluruhnya.',
-                                        isError: true,
-                                      );
-                                      return;
-                                    }
+                        (i) {
+                          final qtyRefund = listRefundNota
+                              .where((r) =>
+                                  r.kodeProduk == i.kodeItem &&
+                                  r.namaProduk == i.namaItem)
+                              .fold<int>(0, (sum, r) => sum + r.qtyRefund);
+                          final qtySisa = (i.qty - qtyRefund).clamp(0, i.qty);
+                          final subtotalSisa = qtySisa * i.hargaJual;
 
-                                    Navigator.pop(ctx);
-                                    final hasil = await showDialog<RefundModel>(
-                                      context: context,
-                                      builder: (_) => RefundDialog(
-                                        idLaporan: nota.noNota,
-                                        kodeProdukAwal: i.kodeItem,
-                                        namaProdukAwal: i.namaItem,
-                                        qtyMaksimal: sisaQty,
-                                        hargaSatuanAwal: i.hargaJual,
-                                        hppSatuanAwal: i.hargaModal,
-                                        namaPetugas: namaKasirAktif.isNotEmpty
-                                            ? namaKasirAktif
-                                            : nota.namaKasir,
-                                        defaultKembalikanStok:
-                                            i.tipeItem != 'jasa',
-                                      ),
-                                    );
-                                    if (hasil != null) {
-                                      if (onRefundSelesai != null) {
-                                        await onRefundSelesai();
-                                      }
-                                      onNotify(
-                                        'Refund "${hasil.namaProduk}" (${hasil.qtyRefund} ${i.satuan}) berhasil diproses.',
-                                      );
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(7),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF2F2),
-                                      borderRadius: BorderRadius.circular(7),
-                                      border: Border.all(
-                                          color: const Color(0xFFFCA5A5)),
-                                    ),
-                                    child: const Text(
-                                      'Refund',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFFDC2626),
-                                      ),
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${qtySisa}x ${i.namaItem}'
+                                    '${qtyRefund > 0 && qtySisa > 0 ? ' (awal ${i.qty}x)' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      decoration: qtySisa == 0
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                      color: qtySisa == 0
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF334155),
                                     ),
                                   ),
                                 ),
+                                Text(
+                                  KasirTheme.formatRupiah(subtotalSisa),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    decoration: qtySisa == 0
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: qtySisa == 0
+                                        ? const Color(0xFF94A3B8)
+                                        : KasirTheme.textDark,
+                                  ),
+                                ),
+                                if (bolehProsesRefund) ...[
+                                  const SizedBox(width: 8),
+                                  if (qtySisa > 0)
+                                    InkWell(
+                                      onTap: () async {
+                                        Navigator.pop(ctx);
+                                        final hasil =
+                                            await showDialog<RefundModel>(
+                                          context: context,
+                                          builder: (_) => RefundDialog(
+                                            idLaporan: nota.noNota,
+                                            kodeProdukAwal: i.kodeItem,
+                                            namaProdukAwal: i.namaItem,
+                                            qtyMaksimal: qtySisa,
+                                            hargaSatuanAwal: i.hargaJual,
+                                            hppSatuanAwal: i.hargaModal,
+                                            namaPetugas:
+                                                namaKasirAktif.isNotEmpty
+                                                    ? namaKasirAktif
+                                                    : nota.namaKasir,
+                                            defaultKembalikanStok:
+                                                i.tipeItem != 'jasa',
+                                          ),
+                                        );
+                                        if (hasil != null) {
+                                          if (onRefundSelesai != null) {
+                                            await onRefundSelesai();
+                                          }
+                                          onNotify(
+                                            'Refund "${hasil.namaProduk}" (${hasil.qtyRefund} ${i.satuan}) berhasil diproses.',
+                                          );
+                                        }
+                                      },
+                                      borderRadius: BorderRadius.circular(7),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEF2F2),
+                                          borderRadius:
+                                              BorderRadius.circular(7),
+                                          border: Border.all(
+                                            color: const Color(0xFFFCA5A5),
+                                          ),
+                                        ),
+                                        child: const Text(
+                                          'Refund',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEE2E2),
+                                        borderRadius: BorderRadius.circular(7),
+                                      ),
+                                      child: const Text(
+                                        'Habis',
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFFB91C1C),
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ],
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        },
                       ),
                       if (listRefundNota.isNotEmpty) ...[
                         const SizedBox(height: 6),
