@@ -532,6 +532,55 @@ class _KasirPosViewState extends State<KasirPosView> {
     );
   }
 
+  Widget _buildSearchField({required String hintText, required double height}) {
+    return Container(
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: KasirTheme.iceSoft),
+        boxShadow: [
+          BoxShadow(
+            color: KasirTheme.navyPrimary.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchCtrl,
+        onChanged: (val) => setState(() => _kataKunci = val),
+        style: const TextStyle(fontSize: 13.5),
+        decoration: InputDecoration(
+          hintText: hintText,
+          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: KasirTheme.navyPrimary,
+            size: 20,
+          ),
+          suffixIcon: _kataKunci.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.close,
+                    size: 17,
+                    color: Color(0xFF94A3B8),
+                  ),
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    setState(() => _kataKunci = '');
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(
+            vertical: height >= 44 ? 12 : 10,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final namaUsaha = _profilToko?.namaUsaha ?? 'Usaha Maju Bersama';
@@ -547,8 +596,8 @@ class _KasirPosViewState extends State<KasirPosView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final isCompactScreen = width < 860;
-        final isTabletWide = width >= 860 && width < 1180;
+        final isCompactScreen = width < 1024;
+        final isTabletWide = width >= 1024 && width < 1260;
 
         final katalogPanel = Padding(
           padding: EdgeInsets.fromLTRB(
@@ -561,204 +610,482 @@ class _KasirPosViewState extends State<KasirPosView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. TOP BAR
-              Row(
-                children: [
-                  _buildLogoTokoKotak(size: 44),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: KasirTheme.iceSoft),
-                        boxShadow: [
-                          BoxShadow(
-                            color: KasirTheme.navyPrimary
-                                .withValues(alpha: 0.04),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+              if (isCompactScreen) ...[
+                // Baris 1 (HP / Compact): Logo + Tombol Aksi mengisi ruang kosong
+                Row(
+                  children: [
+                    _buildLogoTokoKotak(size: 40),
+                    const SizedBox(width: 10),
+                    if (width >= 520) ...[
+                      // Jendela sedang / tablet: isi ruang dengan nama kasir + label tombol
+                      Expanded(
+                        child: Container(
+                          height: 40,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: KasirTheme.iceSoft),
                           ),
-                        ],
-                      ),
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: (val) => setState(() => _kataKunci = val),
-                        style: const TextStyle(fontSize: 13.5),
-                        decoration: InputDecoration(
-                          hintText: isCompactScreen
-                              ? 'Cari produk atau jasa...'
-                              : 'Cari nama barang, kode produk, atau layanan jasa...',
-                          hintStyle: const TextStyle(
-                              fontSize: 13, color: Color(0xFF94A3B8)),
-                          prefixIcon: const Icon(Icons.search_rounded,
-                              color: KasirTheme.navyPrimary, size: 20),
-                          suffixIcon: _kataKunci.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close,
-                                      size: 17, color: Color(0xFF94A3B8)),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _kataKunci = '');
-                                  },
-                                )
-                              : null,
-                          border: InputBorder.none,
-                          contentPadding:
-                              const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  if (_bolehKePanelAdmin) ...[
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: () {
-                          _notifTimer?.cancel();
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  AdminLayoutView(user: widget.user),
-                            ),
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: KasirTheme.navyPrimary,
-                          side: const BorderSide(color: KasirTheme.iceBorder),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: isCompactScreen ? 10 : 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.dashboard_customize_rounded,
-                                size: 18, color: KasirTheme.navyPrimary),
-                            if (!isCompactScreen) ...[
-                              const SizedBox(width: 6),
-                              const Text('Panel Admin',
-                                  style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  if (_bolehLihatRiwayat) ...[
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: () => KasirDialogs.bukaModalRiwayatKasir(
-                          context: context,
-                          controller: _controller,
-                          profilToko: _profilToko,
-                          onNotify: _tampilkanSnack,
-                          bolehProsesRefund: _bolehProsesRefund,
-                          namaKasir: widget.user.nama,
-                          onRefundSelesai: _muatDataKatalog,
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: KasirTheme.textDark,
-                          side: const BorderSide(color: KasirTheme.iceBorder),
-                          padding: EdgeInsets.symmetric(
-                              horizontal: isCompactScreen ? 10 : 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.history_rounded,
-                                size: 18, color: KasirTheme.orangeAccent),
-                            if (!isCompactScreen) ...[
-                              const SizedBox(width: 6),
-                              const Text('Riwayat',
-                                  style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-
-                  if (!isCompactScreen) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      height: 44,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: KasirTheme.iceSoft),
-                      ),
-                      child: Row(
-                        children: [
-                          const CircleAvatar(
-                            radius: 13,
-                            backgroundColor: KasirTheme.iceSoft,
-                            child: Icon(Icons.person_rounded,
-                                size: 16, color: KasirTheme.navyPrimary),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            widget.user.nama,
-                            style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: KasirTheme.textDark),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 44,
-                    child: OutlinedButton(
-                      onPressed: () {
-                        _notifTimer?.cancel();
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(builder: (_) => const LoginView()),
-                        );
-                      },
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFFDC2626),
-                        side: const BorderSide(color: Color(0xFFFECACA)),
-                        padding: EdgeInsets.symmetric(
-                            horizontal: isCompactScreen ? 10 : 14),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.logout_rounded, size: 17),
-                          if (!isCompactScreen) ...[
-                            const SizedBox(width: 6),
-                            const Text('Keluar',
-                                style: TextStyle(
+                          child: Row(
+                            children: [
+                              const CircleAvatar(
+                                radius: 12,
+                                backgroundColor: KasirTheme.iceSoft,
+                                child: Icon(
+                                  Icons.person_rounded,
+                                  size: 14,
+                                  color: KasirTheme.navyPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.user.nama,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
                                     fontSize: 12.5,
-                                    fontWeight: FontWeight.bold)),
-                          ],
-                        ],
+                                    fontWeight: FontWeight.w600,
+                                    color: KasirTheme.textDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (_bolehKePanelAdmin) ...[
+                        SizedBox(
+                          height: 40,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              _notifTimer?.cancel();
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      AdminLayoutView(user: widget.user),
+                                ),
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: KasirTheme.navyPrimary,
+                              side: const BorderSide(
+                                color: KasirTheme.iceBorder,
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.dashboard_customize_rounded,
+                              size: 17,
+                              color: KasirTheme.navyPrimary,
+                            ),
+                            label: const Text(
+                              'Panel Admin',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (_bolehLihatRiwayat) ...[
+                        SizedBox(
+                          height: 40,
+                          child: OutlinedButton.icon(
+                            onPressed: () => KasirDialogs.bukaModalRiwayatKasir(
+                              context: context,
+                              controller: _controller,
+                              profilToko: _profilToko,
+                              onNotify: _tampilkanSnack,
+                              bolehProsesRefund: _bolehProsesRefund,
+                              namaKasir: widget.user.nama,
+                              onRefundSelesai: _muatDataKatalog,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: KasirTheme.textDark,
+                              side: const BorderSide(
+                                color: KasirTheme.iceBorder,
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.history_rounded,
+                              size: 17,
+                              color: KasirTheme.orangeAccent,
+                            ),
+                            label: const Text(
+                              'Riwayat',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      SizedBox(
+                        height: 40,
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            _notifTimer?.cancel();
+                            Navigator.pushReplacement(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const LoginView(),
+                              ),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFFECACA)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: const Icon(Icons.logout_rounded, size: 17),
+                          label: const Text(
+                            'Keluar',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      // Layar HP sempit: 3 tombol ikon melebar merata (Expanded)
+                      if (_bolehKePanelAdmin) ...[
+                        Expanded(
+                          child: SizedBox(
+                            height: 40,
+                            child: OutlinedButton(
+                              onPressed: () {
+                                _notifTimer?.cancel();
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        AdminLayoutView(user: widget.user),
+                                  ),
+                                );
+                              },
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: KasirTheme.navyPrimary,
+                                side: const BorderSide(
+                                  color: KasirTheme.iceBorder,
+                                ),
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.dashboard_customize_rounded,
+                                size: 18,
+                                color: KasirTheme.navyPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (_bolehLihatRiwayat) ...[
+                        Expanded(
+                          child: SizedBox(
+                            height: 40,
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  KasirDialogs.bukaModalRiwayatKasir(
+                                context: context,
+                                controller: _controller,
+                                profilToko: _profilToko,
+                                onNotify: _tampilkanSnack,
+                                bolehProsesRefund: _bolehProsesRefund,
+                                namaKasir: widget.user.nama,
+                                onRefundSelesai: _muatDataKatalog,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: KasirTheme.textDark,
+                                side: const BorderSide(
+                                  color: KasirTheme.iceBorder,
+                                ),
+                                padding: EdgeInsets.zero,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.history_rounded,
+                                size: 18,
+                                color: KasirTheme.orangeAccent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: SizedBox(
+                          height: 40,
+                          child: OutlinedButton(
+                            onPressed: () {
+                              _notifTimer?.cancel();
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const LoginView(),
+                                ),
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFFDC2626),
+                              side: const BorderSide(color: Color(0xFFFECACA)),
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: const Icon(Icons.logout_rounded, size: 17),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                // Baris 2 (HP / Compact): Search Bar penuh
+                _buildSearchField(
+                  hintText: 'Cari produk atau jasa...',
+                  height: 42,
+                ),
+              ] else ...[
+                // 1 Baris (Desktop / Tablet Lebar)
+                Row(
+                  children: [
+                    _buildLogoTokoKotak(size: 44),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _buildSearchField(
+                        hintText:
+                            'Cari nama barang, kode produk, atau layanan jasa...',
+                        height: 44,
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 0,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_bolehKePanelAdmin) ...[
+                              SizedBox(
+                                height: 44,
+                                child: OutlinedButton(
+                                  onPressed: () {
+                                    _notifTimer?.cancel();
+                                    Navigator.pushReplacement(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            AdminLayoutView(user: widget.user),
+                                      ),
+                                    );
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: KasirTheme.navyPrimary,
+                                    side: const BorderSide(
+                                        color: KasirTheme.iceBorder),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isTabletWide ? 10 : 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.dashboard_customize_rounded,
+                                        size: 18,
+                                        color: KasirTheme.navyPrimary,
+                                      ),
+                                      if (!isTabletWide) ...[
+                                        const SizedBox(width: 6),
+                                        const Text(
+                                          'Panel Admin',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            if (_bolehLihatRiwayat) ...[
+                              SizedBox(
+                                height: 44,
+                                child: OutlinedButton(
+                                  onPressed: () =>
+                                      KasirDialogs.bukaModalRiwayatKasir(
+                                    context: context,
+                                    controller: _controller,
+                                    profilToko: _profilToko,
+                                    onNotify: _tampilkanSnack,
+                                    bolehProsesRefund: _bolehProsesRefund,
+                                    namaKasir: widget.user.nama,
+                                    onRefundSelesai: _muatDataKatalog,
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: KasirTheme.textDark,
+                                    side: const BorderSide(
+                                        color: KasirTheme.iceBorder),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isTabletWide ? 10 : 14,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.history_rounded,
+                                        size: 18,
+                                        color: KasirTheme.orangeAccent,
+                                      ),
+                                      if (!isTabletWide) ...[
+                                        const SizedBox(width: 6),
+                                        const Text(
+                                          'Riwayat',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Container(
+                              height: 44,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: KasirTheme.iceSoft),
+                              ),
+                              child: Row(
+                                children: [
+                                  const CircleAvatar(
+                                    radius: 13,
+                                    backgroundColor: KasirTheme.iceSoft,
+                                    child: Icon(
+                                      Icons.person_rounded,
+                                      size: 16,
+                                      color: KasirTheme.navyPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(maxWidth: 110),
+                                    child: Text(
+                                      widget.user.nama,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: KasirTheme.textDark,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              height: 44,
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  _notifTimer?.cancel();
+                                  Navigator.pushReplacement(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginView(),
+                                    ),
+                                  );
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: const Color(0xFFDC2626),
+                                  side: const BorderSide(
+                                    color: Color(0xFFFECACA),
+                                  ),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: isTabletWide ? 10 : 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.logout_rounded, size: 17),
+                                    if (!isTabletWide) ...[
+                                      const SizedBox(width: 6),
+                                      const Text(
+                                        'Keluar',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
 
               const SizedBox(height: 14),
 
@@ -811,24 +1138,29 @@ class _KasirPosViewState extends State<KasirPosView> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 12, color: Color(0xFFBAE6FD)),
+                              fontSize: 12,
+                              color: Color(0xFFBAE6FD),
+                            ),
                           ),
                         ],
                       ),
                     ),
                     if (!isCompactScreen) ...[
                       _buildBannerStat(
-                          '${_semuaProduk.length}'.padLeft(2, '0'),
-                          'Total Produk'),
+                        '${_semuaProduk.length}'.padLeft(2, '0'),
+                        'Total Produk',
+                      ),
                       const SizedBox(width: 22),
                       _buildBannerStat(
-                          '${_semuaKategori.length}'.padLeft(2, '0'),
-                          'Kategori'),
+                        '${_semuaKategori.length}'.padLeft(2, '0'),
+                        'Kategori',
+                      ),
                       if (_fiturJasaAktif) ...[
                         const SizedBox(width: 22),
                         _buildBannerStat(
-                            '${_semuaJasa.length}'.padLeft(2, '0'),
-                            'Layanan Jasa'),
+                          '${_semuaJasa.length}'.padLeft(2, '0'),
+                          'Layanan Jasa',
+                        ),
                       ],
                     ],
                   ],
@@ -845,7 +1177,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                         padding: const EdgeInsets.only(top: 12),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 10),
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: _notifIsError
                                 ? const Color(0xFFFEE2E2)
@@ -916,7 +1250,9 @@ class _KasirPosViewState extends State<KasirPosView> {
                         duration: const Duration(milliseconds: 180),
                         width: 108,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 8),
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                         decoration: BoxDecoration(
                           color: aktif ? KasirTheme.navyPrimary : Colors.white,
                           borderRadius: BorderRadius.circular(16),
@@ -979,14 +1315,17 @@ class _KasirPosViewState extends State<KasirPosView> {
                         ? 'Daftar Produk & Layanan'
                         : _kategoriAktif,
                     style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.bold,
-                        color: KasirTheme.textDark),
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                      color: KasirTheme.textDark,
+                    ),
                   ),
                   Text(
                     '${gridItems.length} item tersedia',
                     style: const TextStyle(
-                        fontSize: 12, color: KasirTheme.textMuted),
+                      fontSize: 12,
+                      color: KasirTheme.textMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1002,15 +1341,19 @@ class _KasirPosViewState extends State<KasirPosView> {
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.search_off_rounded,
-                                    size: 42, color: Color(0xFF94A3B8)),
+                                Icon(
+                                  Icons.search_off_rounded,
+                                  size: 42,
+                                  color: Color(0xFF94A3B8),
+                                ),
                                 SizedBox(height: 10),
                                 Text(
                                   'Item tidak ditemukan',
                                   style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF334155)),
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF334155),
+                                  ),
                                 ),
                               ],
                             ),
@@ -1123,8 +1466,11 @@ class _KasirPosViewState extends State<KasirPosView> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.shopping_bag_rounded,
-                                    color: Colors.white, size: 22),
+                                const Icon(
+                                  Icons.shopping_bag_rounded,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
                                 const SizedBox(width: 10),
                                 Text(
                                   _keranjang.isEmpty
@@ -1149,8 +1495,11 @@ class _KasirPosViewState extends State<KasirPosView> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(Icons.keyboard_arrow_up_rounded,
-                                    color: Colors.white, size: 22),
+                                const Icon(
+                                  Icons.keyboard_arrow_up_rounded,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
                               ],
                             ),
                           ],

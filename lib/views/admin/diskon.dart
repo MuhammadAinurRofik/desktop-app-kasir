@@ -181,19 +181,163 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setStateDialog) {
+          final isNarrow = MediaQuery.of(ctx).size.width < 520;
+
+          final fieldKode = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Kode Voucher',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: kodeCtrl,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  hintText: 'LEBARAN26',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                ),
+              ),
+            ],
+          );
+
+          final fieldNama = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Nama Promo / Perayaan',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: namaCtrl,
+                decoration: InputDecoration(
+                  hintText: 'Promo Hari Raya / Akhir Tahun',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                ),
+              ),
+            ],
+          );
+
+          final fieldNilai = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tipePotongan == 'nominal'
+                    ? 'Nominal Potongan (Rp)'
+                    : 'Persentase Diskon (%)',
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                controller: nilaiCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  prefixText: tipePotongan == 'nominal' ? 'Rp ' : null,
+                  suffixText: tipePotongan == 'persen' ? '%' : null,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                ),
+              ),
+            ],
+          );
+
+          final fieldMinBelanja = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Minimal Belanja (Rp)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: minBelanjaCtrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  prefixText: 'Rp ',
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                ),
+              ),
+            ],
+          );
+
+          Widget buildDateButton({
+            required String label,
+            required DateTime value,
+            required IconData icon,
+            required VoidCallback onTap,
+          }) {
+            return InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                  color: const Color(0xFFF8FAFC),
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 18, color: _navyPrimary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatTanggalJam(value),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
           return AlertDialog(
             backgroundColor: Colors.white,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 0),
+            contentPadding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
             title: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  editData == null
-                      ? 'Tambah Voucher / Promo Diskon'
-                      : 'Edit Voucher Diskon',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    editData == null
+                        ? 'Tambah Voucher / Promo'
+                        : 'Edit Voucher Diskon',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(ctx),
@@ -221,59 +365,18 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                       ),
                       const SizedBox(height: 12),
                     ],
-                    Row(
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Kode Voucher',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: kodeCtrl,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                decoration: InputDecoration(
-                                  hintText: 'LEBARAN26',
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 11),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Nama Promo / Perayaan',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: namaCtrl,
-                                decoration: InputDecoration(
-                                  hintText: 'Promo Hari Raya / Akhir Tahun',
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 11),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                    if (isNarrow) ...[
+                      fieldKode,
+                      const SizedBox(height: 12),
+                      fieldNama,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(flex: 2, child: fieldKode),
+                          const SizedBox(width: 10),
+                          Expanded(flex: 3, child: fieldNama),
+                        ],
+                      ),
                     const SizedBox(height: 14),
                     const Text('Jenis Potongan',
                         style: TextStyle(
@@ -284,34 +387,44 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                         Expanded(
                           child: ChoiceChip(
                             label: Center(
-                              child: Text(
-                                'Potongan Rupiah (Rp)',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: tipePotongan == 'nominal'
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  isNarrow
+                                      ? 'Rupiah (Rp)'
+                                      : 'Potongan Rupiah (Rp)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                    color: tipePotongan == 'nominal'
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
                                 ),
                               ),
                             ),
                             selected: tipePotongan == 'nominal',
                             selectedColor: _navyPrimary,
                             showCheckmark: false,
-                            onSelected: (_) => setStateDialog(
-                                () => tipePotongan = 'nominal'),
+                            onSelected: (_) =>
+                                setStateDialog(() => tipePotongan = 'nominal'),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: ChoiceChip(
                             label: Center(
-                              child: Text(
-                                'Persentase (%)',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: tipePotongan == 'persen'
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  isNarrow ? 'Persen (%)' : 'Persentase (%)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12.5,
+                                    color: tipePotongan == 'persen'
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
                                 ),
                               ),
                             ),
@@ -325,63 +438,18 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                tipePotongan == 'nominal'
-                                    ? 'Nominal Potongan (Rp)'
-                                    : 'Persentase Diskon (%)',
-                                style: const TextStyle(
-                                    fontSize: 12, fontWeight: FontWeight.w600),
-                              ),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: nilaiCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  prefixText:
-                                      tipePotongan == 'nominal' ? 'Rp ' : null,
-                                  suffixText:
-                                      tipePotongan == 'persen' ? '%' : null,
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 11),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Minimal Belanja (Rp)',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 6),
-                              TextField(
-                                controller: minBelanjaCtrl,
-                                keyboardType: TextInputType.number,
-                                decoration: InputDecoration(
-                                  prefixText: 'Rp ',
-                                  border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                  contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 11),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                    if (isNarrow) ...[
+                      fieldNilai,
+                      const SizedBox(height: 12),
+                      fieldMinBelanja,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(child: fieldNilai),
+                          const SizedBox(width: 10),
+                          Expanded(child: fieldMinBelanja),
+                        ],
+                      ),
                     if (tipePotongan == 'persen') ...[
                       const SizedBox(height: 12),
                       const Text(
@@ -406,106 +474,148 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                         style: TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final pilih =
-                                  await _pilihTanggalDanJam(tglMulai);
-                              if (pilih != null) {
-                                setStateDialog(() => tglMulai = pilih);
-                              }
-                            },
-                            icon: const Icon(Icons.event_available_rounded,
-                                size: 16),
-                            label: Text(
-                              'Mulai:\n${_formatTanggalJam(tglMulai)}',
-                              style: const TextStyle(fontSize: 11),
+                    if (isNarrow) ...[
+                      buildDateButton(
+                        label: 'Mulai Berlaku',
+                        value: tglMulai,
+                        icon: Icons.event_available_rounded,
+                        onTap: () async {
+                          final pilih = await _pilihTanggalDanJam(tglMulai);
+                          if (pilih != null) {
+                            setStateDialog(() => tglMulai = pilih);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      buildDateButton(
+                        label: 'Berakhir Pada',
+                        value: tglSelesai,
+                        icon: Icons.event_busy_rounded,
+                        onTap: () async {
+                          final pilih = await _pilihTanggalDanJam(tglSelesai);
+                          if (pilih != null) {
+                            setStateDialog(() => tglSelesai = pilih);
+                          }
+                        },
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: buildDateButton(
+                              label: 'Mulai Berlaku',
+                              value: tglMulai,
+                              icon: Icons.event_available_rounded,
+                              onTap: () async {
+                                final pilih =
+                                    await _pilihTanggalDanJam(tglMulai);
+                                if (pilih != null) {
+                                  setStateDialog(() => tglMulai = pilih);
+                                }
+                              },
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final pilih =
-                                  await _pilihTanggalDanJam(tglSelesai);
-                              if (pilih != null) {
-                                setStateDialog(() => tglSelesai = pilih);
-                              }
-                            },
-                            icon: const Icon(Icons.event_busy_rounded, size: 16),
-                            label: Text(
-                              'Selesai:\n${_formatTanggalJam(tglSelesai)}',
-                              style: const TextStyle(fontSize: 11),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: buildDateButton(
+                              label: 'Berakhir Pada',
+                              value: tglSelesai,
+                              icon: Icons.event_busy_rounded,
+                              onTap: () async {
+                                final pilih =
+                                    await _pilihTanggalDanJam(tglSelesai);
+                                if (pilih != null) {
+                                  setStateDialog(() => tglSelesai = pilih);
+                                }
+                              },
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                   ],
                 ),
               ),
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Batal',
-                    style: TextStyle(color: Color(0xFF64748B))),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final nama = namaCtrl.text.trim();
-                  final kode = kodeCtrl.text.trim().toUpperCase();
-                  final nilai = int.tryParse(nilaiCtrl.text.trim()) ?? 0;
-                  final minBelanja =
-                      int.tryParse(minBelanjaCtrl.text.trim()) ?? 0;
-                  final maksPot = int.tryParse(maksPotCtrl.text.trim()) ?? 0;
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 42,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Batal',
+                            style: TextStyle(color: Color(0xFF64748B))),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: SizedBox(
+                      height: 42,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          final nama = namaCtrl.text.trim();
+                          final kode = kodeCtrl.text.trim().toUpperCase();
+                          final nilai = int.tryParse(nilaiCtrl.text.trim()) ?? 0;
+                          final minBelanja =
+                              int.tryParse(minBelanjaCtrl.text.trim()) ?? 0;
+                          final maksPot =
+                              int.tryParse(maksPotCtrl.text.trim()) ?? 0;
 
-                  if (nama.isEmpty || kode.isEmpty || nilai <= 0) {
-                    setStateDialog(() => errorForm =
-                        'Kode voucher, nama promo, dan nilai potongan wajib diisi.');
-                    return;
-                  }
-                  if (tipePotongan == 'persen' && nilai > 100) {
-                    setStateDialog(() =>
-                        errorForm = 'Diskon persentase maksimal 100%.');
-                    return;
-                  }
-                  if (tglSelesai.isBefore(tglMulai)) {
-                    setStateDialog(() => errorForm =
-                        'Waktu selesai tidak boleh lebih awal dari waktu mulai.');
-                    return;
-                  }
+                          if (nama.isEmpty || kode.isEmpty || nilai <= 0) {
+                            setStateDialog(() => errorForm =
+                                'Kode voucher, nama promo, dan nilai potongan wajib diisi.');
+                            return;
+                          }
+                          if (tipePotongan == 'persen' && nilai > 100) {
+                            setStateDialog(() => errorForm =
+                                'Diskon persentase maksimal 100%.');
+                            return;
+                          }
+                          if (tglSelesai.isBefore(tglMulai)) {
+                            setStateDialog(() => errorForm =
+                                'Waktu selesai tidak boleh lebih awal dari waktu mulai.');
+                            return;
+                          }
 
-                  final baru = DiskonModel(
-                    id: editData?.id ??
-                        'DSC-${DateTime.now().millisecondsSinceEpoch}',
-                    kodeVoucher: kode,
-                    namaPromo: nama,
-                    tipePotongan: tipePotongan,
-                    nilaiPotongan: nilai,
-                    minBelanja: minBelanja < 0 ? 0 : minBelanja,
-                    maksPotongan: maksPot < 0 ? 0 : maksPot,
-                    tanggalMulai: tglMulai,
-                    tanggalSelesai: tglSelesai,
-                    aktif: aktif,
-                  );
+                          final baru = DiskonModel(
+                            id: editData?.id ??
+                                'DSC-${DateTime.now().millisecondsSinceEpoch}',
+                            kodeVoucher: kode,
+                            namaPromo: nama,
+                            tipePotongan: tipePotongan,
+                            nilaiPotongan: nilai,
+                            minBelanja: minBelanja < 0 ? 0 : minBelanja,
+                            maksPotongan: maksPot < 0 ? 0 : maksPot,
+                            tanggalMulai: tglMulai,
+                            tanggalSelesai: tglSelesai,
+                            aktif: aktif,
+                          );
 
-                  final db = await DatabaseService.instance.database;
-                  await _controller.simpanDiskon(db, baru);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  await _muatData();
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _orangeAccent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                ),
-                child: const Text('Simpan Voucher',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                          final db = await DatabaseService.instance.database;
+                          await _controller.simpanDiskon(db, baru);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          await _muatData();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _orangeAccent,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: const Text('Simpan Voucher',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           );
@@ -520,7 +630,64 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
     required IconData icon,
     required Color accentColor,
     required Color bgSoft,
+    bool isCompact = false,
   }) {
+    if (isCompact) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _iceBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: bgSoft,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(icon, color: accentColor, size: 16),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '$jumlah Voucher',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -918,96 +1085,273 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
     );
   }
 
+  Widget _buildEmptyState() {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _iceBorder),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.local_offer_outlined,
+              size: 46, color: Color(0xFF94A3B8)),
+          const SizedBox(height: 12),
+          Text(
+            _daftarDiskon.isEmpty
+                ? 'Belum Ada Voucher Diskon'
+                : 'Voucher Tidak Ditemukan',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF334155)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _daftarDiskon.isEmpty
+                ? 'Klik "Tambah Voucher" untuk membuat promo perayaan toko.'
+                : 'Coba ubah filter status atau kata kunci pencarian.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalVoucher = _daftarDiskon.length;
-    final totalAktif =
-        _daftarDiskon.where((d) => d.isSedangBerlaku()).length;
+    final totalAktif = _daftarDiskon.where((d) => d.isSedangBerlaku()).length;
     final totalNonaktif = _daftarDiskon.where((d) => !d.aktif).length;
     final listTampil = _diskonTersaring;
 
     return Scaffold(
       backgroundColor: _iceBgLight,
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. HEADER HALAMAN
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Manajemen Diskon & Voucher',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 760;
+
+          final filterChips = Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: ['Semua', 'Aktif Berjalan', 'Terjadwal', 'Nonaktif']
+                .map((tab) {
+              final dipilih = _filterStatus == tab;
+              return ChoiceChip(
+                label: Text(
+                  tab,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: dipilih ? Colors.white : const Color(0xFF334155),
+                  ),
+                ),
+                selected: dipilih,
+                selectedColor: _navyDark,
+                backgroundColor: const Color(0xFFF8FAFC),
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _filterStatus = tab),
+              );
+            }).toList(),
+          );
+
+          final searchBox = TextField(
+            controller: _cariCtrl,
+            onChanged: (val) => setState(() => _kataKunci = val),
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              hintText: 'Cari kode atau nama promo...',
+              hintStyle:
+                  const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+              prefixIcon: const Icon(Icons.search_rounded,
+                  size: 18, color: Color(0xFF64748B)),
+              suffixIcon: _kataKunci.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.close, size: 16),
+                      onPressed: () {
+                        _cariCtrl.clear();
+                        setState(() => _kataKunci = '');
+                      },
+                    )
+                  : null,
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+              ),
+            ),
+          );
+
+          // ============================================================
+          // MODE MOBILE (< 760 px) — Full Scrollable & Tanpa Terpotong
+          // ============================================================
+          if (isCompact) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Manajemen Diskon & Voucher',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF0F172A),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Atur promo perayaan & jadwal voucher yang otomatis muncul di kasir.',
+                    style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 44,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _bukaFormDiskon(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _orangeAccent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Atur promo perayaan & jadwal voucher yang otomatis muncul di kasir.',
-                        style:
-                            TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Tambah Voucher',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 2 Kartu Statistik Kompak
+                  Row(
+                    children: [
+                      _buildStatCard(
+                        label: 'Total',
+                        jumlah: totalVoucher,
+                        icon: Icons.confirmation_number_outlined,
+                        accentColor: _navyPrimary,
+                        bgSoft: _iceSoft,
+                        isCompact: true,
+                      ),
+                      const SizedBox(width: 10),
+                      _buildStatCard(
+                        label: 'Aktif Berjalan',
+                        jumlah: totalAktif,
+                        icon: Icons.verified_outlined,
+                        accentColor: const Color(0xFF15803D),
+                        bgSoft: const Color(0xFFDCFCE7),
+                        isCompact: true,
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: () => _bukaFormDiskon(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _orangeAccent,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 14),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                  const SizedBox(height: 14),
+
+                  // Filter & Pencarian
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _iceBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        filterChips,
+                        const SizedBox(height: 12),
+                        searchBox,
+                      ],
+                    ),
                   ),
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text('Tambah Voucher',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 14),
 
-            const SizedBox(height: 18),
+                  // Daftar Kartu Voucher
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (listTampil.isEmpty)
+                    _buildEmptyState()
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: listTampil.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 14),
+                      itemBuilder: (context, index) => SizedBox(
+                        height: 278,
+                        child: _buildVoucherCard(listTampil[index]),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }
 
-            // 2. RINGKASAN STATISTIK VOUCHER
-            LayoutBuilder(
-              builder: (context, constraints) {
-                if (constraints.maxWidth < 680) {
-                  return Column(
-                    children: [
-                      Row(
+          // ============================================================
+          // MODE TABLET & DESKTOP (>= 760 px)
+          // ============================================================
+          return Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. HEADER HALAMAN
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _buildStatCard(
-                            label: 'Total Voucher',
-                            jumlah: totalVoucher,
-                            icon: Icons.confirmation_number_outlined,
-                            accentColor: _navyPrimary,
-                            bgSoft: _iceSoft,
+                          Text(
+                            'Manajemen Diskon & Voucher',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0F172A),
+                            ),
                           ),
-                          const SizedBox(width: 10),
-                          _buildStatCard(
-                            label: 'Aktif Berjalan',
-                            jumlah: totalAktif,
-                            icon: Icons.verified_outlined,
-                            accentColor: const Color(0xFF15803D),
-                            bgSoft: const Color(0xFFDCFCE7),
+                          SizedBox(height: 4),
+                          Text(
+                            'Atur promo perayaan & jadwal voucher yang otomatis muncul di kasir.',
+                            style: TextStyle(
+                                fontSize: 13, color: Color(0xFF64748B)),
                           ),
                         ],
                       ),
-                    ],
-                  );
-                }
-                return Row(
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton.icon(
+                      onPressed: () => _bukaFormDiskon(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _orangeAccent,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Tambah Voucher',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 18),
+
+                // 2. RINGKASAN STATISTIK VOUCHER
+                Row(
                   children: [
                     _buildStatCard(
                       label: 'Total Voucher Terdaftar',
@@ -1033,146 +1377,37 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                       bgSoft: const Color(0xFFF1F5F9),
                     ),
                   ],
-                );
-              },
-            ),
+                ),
 
-            const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-            // 3. FILTER & PENCARIAN
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _iceBorder),
-              ),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: ['Semua', 'Aktif Berjalan', 'Terjadwal', 'Nonaktif']
-                        .map((tab) {
-                      final dipilih = _filterStatus == tab;
-                      return ChoiceChip(
-                        label: Text(
-                          tab,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: dipilih
-                                ? Colors.white
-                                : const Color(0xFF334155),
-                          ),
-                        ),
-                        selected: dipilih,
-                        selectedColor: _navyDark,
-                        backgroundColor: const Color(0xFFF8FAFC),
-                        showCheckmark: false,
-                        onSelected: (_) =>
-                            setState(() => _filterStatus = tab),
-                      );
-                    }).toList(),
+                // 3. FILTER & PENCARIAN
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _iceBorder),
                   ),
-                  SizedBox(
-                    width: 280,
-                    height: 38,
-                    child: TextField(
-                      controller: _cariCtrl,
-                      onChanged: (val) => setState(() => _kataKunci = val),
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        hintText: 'Cari kode atau nama promo...',
-                        hintStyle: const TextStyle(
-                            fontSize: 12.5, color: Color(0xFF94A3B8)),
-                        prefixIcon: const Icon(Icons.search_rounded,
-                            size: 18, color: Color(0xFF64748B)),
-                        suffixIcon: _kataKunci.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.close, size: 16),
-                                onPressed: () {
-                                  _cariCtrl.clear();
-                                  setState(() => _kataKunci = '');
-                                },
-                              )
-                            : null,
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 12),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide:
-                              const BorderSide(color: Color(0xFFCBD5E1)),
-                        ),
-                      ),
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(child: filterChips),
+                      const SizedBox(width: 12),
+                      SizedBox(width: 280, child: searchBox),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
 
-            const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-            // 4. GRID KARTU VOUCHER
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : listTampil.isEmpty
-                      ? Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(28),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: _iceBorder),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.local_offer_outlined,
-                                    size: 46, color: Color(0xFF94A3B8)),
-                                const SizedBox(height: 12),
-                                Text(
-                                  _daftarDiskon.isEmpty
-                                      ? 'Belum Ada Voucher Diskon'
-                                      : 'Voucher Tidak Ditemukan',
-                                  style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF334155)),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _daftarDiskon.isEmpty
-                                      ? 'Klik "Tambah Voucher" untuk membuat promo perayaan toko.'
-                                      : 'Coba ubah filter status atau kata kunci pencarian.',
-                                  style: const TextStyle(
-                                      fontSize: 13, color: Color(0xFF64748B)),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : LayoutBuilder(
-                          builder: (context, gridConstraints) {
-                            final isSatuKolom = gridConstraints.maxWidth < 620;
-                            if (isSatuKolom) {
-                              return ListView.separated(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                itemCount: listTampil.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: 14),
-                                itemBuilder: (context, index) => SizedBox(
-                                  height: 278,
-                                  child: _buildVoucherCard(listTampil[index]),
-                                ),
-                              );
-                            }
-                            return GridView.builder(
+                // 4. GRID KARTU VOUCHER
+                Expanded(
+                  child: _isLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : listTampil.isEmpty
+                          ? Center(child: _buildEmptyState())
+                          : GridView.builder(
                               padding: const EdgeInsets.only(bottom: 12),
                               gridDelegate:
                                   const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -1184,12 +1419,12 @@ class _AdminDiskonViewState extends State<AdminDiskonView> {
                               itemCount: listTampil.length,
                               itemBuilder: (context, index) =>
                                   _buildVoucherCard(listTampil[index]),
-                            );
-                          },
-                        ),
+                            ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

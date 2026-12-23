@@ -419,9 +419,13 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
           builder: (ctx, setStateDialog) {
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
-              titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
+              titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+              contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -507,8 +511,11 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Text(
                             'Checklist Hak Akses Fitur',
@@ -520,6 +527,7 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                           ),
                           if (!isOwnerRole)
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 TextButton(
                                   onPressed: () => setStateDialog(() {
@@ -528,8 +536,10 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                                   }),
                                   style: TextButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
+                                        horizontal: 8, vertical: 4),
                                     minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: const Text('Pilih Semua',
                                       style: TextStyle(fontSize: 11.5)),
@@ -543,8 +553,10 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                                   style: TextButton.styleFrom(
                                     foregroundColor: const Color(0xFFDC2626),
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8),
+                                        horizontal: 8, vertical: 4),
                                     minimumSize: Size.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: const Text('Kosongkan',
                                       style: TextStyle(fontSize: 11.5)),
@@ -679,51 +691,77 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal',
-                      style: TextStyle(color: Color(0xFF475569))),
-                ),
-                if (!isOwnerRole)
-                  ElevatedButton(
-                    onPressed: () async {
-                      String? err;
-                      if (isEdit) {
-                        err = await _controller.editRole(
-                          roleLama: roleEdit,
-                          namaRoleBaru: namaRoleCtrl.text,
-                          deskripsiBaru: deskripsiCtrl.text,
-                          hakAksesBaru: izinTerpilih.toList(),
-                        );
-                      } else {
-                        err = await _controller.tambahRoleBaru(
-                          namaRole: namaRoleCtrl.text,
-                          deskripsi: deskripsiCtrl.text,
-                          hakAkses: izinTerpilih.toList(),
-                        );
-                      }
-
-                      if (err != null) {
-                        setStateDialog(() => errorModal = err);
-                        return;
-                      }
-
-                      if (ctx.mounted) Navigator.pop(ctx);
-                      await _muatData();
-                      _tampilkanNotif(
-                        isEdit
-                            ? 'Hak akses role "${_formatLabelRole(roleEdit.namaRole)}" berhasil diperbarui & disinkronkan.'
-                            : 'Role baru "${namaRoleCtrl.text.trim()}" berhasil dibuat & disinkronkan.',
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Batal',
+                              style: TextStyle(color: Color(0xFF475569))),
+                        ),
+                      ),
                     ),
-                    child: Text(isEdit ? 'Simpan Hak Akses' : 'Simpan Role'),
-                  ),
+                    if (!isOwnerRole) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: SizedBox(
+                          height: 42,
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              String? err;
+                              if (isEdit) {
+                                err = await _controller.editRole(
+                                  roleLama: roleEdit,
+                                  namaRoleBaru: namaRoleCtrl.text,
+                                  deskripsiBaru: deskripsiCtrl.text,
+                                  hakAksesBaru: izinTerpilih.toList(),
+                                );
+                              } else {
+                                err = await _controller.tambahRoleBaru(
+                                  namaRole: namaRoleCtrl.text,
+                                  deskripsi: deskripsiCtrl.text,
+                                  hakAkses: izinTerpilih.toList(),
+                                );
+                              }
+
+                              if (err != null) {
+                                setStateDialog(() => errorModal = err);
+                                return;
+                              }
+
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              await _muatData();
+                              _tampilkanNotif(
+                                isEdit
+                                    ? 'Hak akses role "${_formatLabelRole(roleEdit.namaRole)}" berhasil diperbarui & disinkronkan.'
+                                    : 'Role baru "${namaRoleCtrl.text.trim()}" berhasil dibuat & disinkronkan.',
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF4F46E5),
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                            ),
+                            child: Text(
+                              isEdit ? 'Simpan Hak Akses' : 'Simpan Role',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             );
           },
@@ -820,9 +858,13 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
 
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
-              titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
+              titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+              contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -1056,52 +1098,76 @@ class _AdminUsahaAkunViewState extends State<AdminUsahaAkunView> {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Batal',
-                      style: TextStyle(color: Color(0xFF475569))),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    String? err;
-                    if (isEdit && akunEdit.id != null) {
-                      err = await _controller.editAkun(
-                        id: akunEdit.id!,
-                        nama: namaCtrl.text,
-                        username: userCtrl.text,
-                        password: passCtrl.text,
-                        role: roleTerpilih,
-                        passwordHashLama: akunEdit.password,
-                      );
-                    } else {
-                      err = await _controller.tambahAkunBaru(
-                        nama: namaCtrl.text,
-                        username: userCtrl.text,
-                        password: passCtrl.text,
-                        role: roleTerpilih,
-                      );
-                    }
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Batal',
+                              style: TextStyle(color: Color(0xFF475569))),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 42,
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            String? err;
+                            if (isEdit && akunEdit.id != null) {
+                              err = await _controller.editAkun(
+                                id: akunEdit.id!,
+                                nama: namaCtrl.text,
+                                username: userCtrl.text,
+                                password: passCtrl.text,
+                                role: roleTerpilih,
+                                passwordHashLama: akunEdit.password,
+                              );
+                            } else {
+                              err = await _controller.tambahAkunBaru(
+                                nama: namaCtrl.text,
+                                username: userCtrl.text,
+                                password: passCtrl.text,
+                                role: roleTerpilih,
+                              );
+                            }
 
-                    if (err != null) {
-                      setStateDialog(() => errorModal = err);
-                      return;
-                    }
+                            if (err != null) {
+                              setStateDialog(() => errorModal = err);
+                              return;
+                            }
 
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    await _muatData();
-                    _tampilkanNotif(
-                      isEdit
-                          ? 'Data akun "${namaCtrl.text.trim()}" berhasil diperbarui & disinkronkan.'
-                          : 'Akun "${namaCtrl.text.trim()}" berhasil ditambahkan & disinkronkan.',
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  child: Text(isEdit ? 'Simpan Perubahan' : 'Buat Akun'),
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _muatData();
+                            _tampilkanNotif(
+                              isEdit
+                                  ? 'Data akun "${namaCtrl.text.trim()}" berhasil diperbarui & disinkronkan.'
+                                  : 'Akun "${namaCtrl.text.trim()}" berhasil ditambahkan & disinkronkan.',
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(
+                            isEdit ? 'Simpan Perubahan' : 'Buat Akun',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );

@@ -10,6 +10,7 @@ class RefundDialog extends StatefulWidget {
   final int hargaSatuanAwal;
   final int hppSatuanAwal;
   final String namaPetugas;
+
   /// Default true untuk ritel (barang kembali), false untuk kuliner (makanan sudah dibuat)
   final bool defaultKembalikanStok;
 
@@ -133,13 +134,16 @@ class _RefundDialogState extends State<RefundDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 8),
+      titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+      contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
       title: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: const Color(0xFFFEE2E2),
               borderRadius: BorderRadius.circular(10),
@@ -147,22 +151,28 @@ class _RefundDialogState extends State<RefundDialog> {
             child: const Icon(
               Icons.assignment_return_rounded,
               color: Color(0xFFDC2626),
-              size: 20,
+              size: 19,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
                   'Proses Refund / Retur',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.bold),
                 ),
                 Text(
                   'Nota: ${widget.idLaporan}',
-                  style:
-                      const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                  ),
                 ),
               ],
             ),
@@ -208,6 +218,8 @@ class _RefundDialogState extends State<RefundDialog> {
                 controller: _namaCtrl,
                 decoration: InputDecoration(
                   isDense: true,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -215,6 +227,7 @@ class _RefundDialogState extends State<RefundDialog> {
               ),
               const SizedBox(height: 12),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     flex: 2,
@@ -222,9 +235,13 @@ class _RefundDialogState extends State<RefundDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Jumlah Refund (Maks: ${widget.qtyMaksimal})',
+                          'Qty (Maks: ${widget.qtyMaksimal})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         TextField(
@@ -233,6 +250,8 @@ class _RefundDialogState extends State<RefundDialog> {
                           onChanged: (_) => _hitungUlangNominal(),
                           decoration: InputDecoration(
                             isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 11),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -249,8 +268,12 @@ class _RefundDialogState extends State<RefundDialog> {
                       children: [
                         const Text(
                           'Uang Dikembalikan (Rp)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 12, fontWeight: FontWeight.w600),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: 6),
                         TextField(
@@ -259,6 +282,8 @@ class _RefundDialogState extends State<RefundDialog> {
                           decoration: InputDecoration(
                             prefixText: 'Rp ',
                             isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 11),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -305,6 +330,7 @@ class _RefundDialogState extends State<RefundDialog> {
                         : 'Cocok untuk makanan yang sudah dimasak atau barang retur rusak.',
                     style: const TextStyle(
                       fontSize: 11,
+                      height: 1.35,
                       color: Color(0xFF475569),
                     ),
                   ),
@@ -323,6 +349,10 @@ class _RefundDialogState extends State<RefundDialog> {
                 decoration: InputDecoration(
                   hintText:
                       'Contoh: Salah pesan menu / barang cacat / salah input kasir',
+                  hintStyle:
+                      const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -333,24 +363,53 @@ class _RefundDialogState extends State<RefundDialog> {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: _sedangProses ? null : () => Navigator.pop(context),
-          child:
-              const Text('Batal', style: TextStyle(color: Color(0xFF64748B))),
-        ),
-        ElevatedButton.icon(
-          onPressed: _sedangProses ? null : _simpanRefund,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFDC2626),
-            foregroundColor: Colors.white,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          icon: const Icon(Icons.check_rounded, size: 18),
-          label: Text(
-            _sedangProses ? 'Memproses...' : 'Konfirmasi Refund',
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 42,
+                child: OutlinedButton(
+                  onPressed:
+                      _sedangProses ? null : () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: const Text(
+                    'Batal',
+                    style: TextStyle(color: Color(0xFF64748B)),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 42,
+                child: ElevatedButton.icon(
+                  onPressed: _sedangProses ? null : _simpanRefund,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _sedangProses ? 'Memproses...' : 'Konfirmasi Refund',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

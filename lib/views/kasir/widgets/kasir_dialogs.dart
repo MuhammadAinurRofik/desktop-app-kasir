@@ -56,6 +56,7 @@ class KasirDialogs {
       children: [
         Text(label,
             style: TextStyle(fontSize: fontSize, color: KasirTheme.textMuted)),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             val,
@@ -83,7 +84,11 @@ class KasirDialogs {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+        contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -101,86 +106,111 @@ class KasirDialogs {
         ),
         content: SizedBox(
           width: 380,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: KasirTheme.iceBgLight,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: KasirTheme.iceBorder),
-                ),
-                child: Text(
-                  item.namaItem,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: KasirTheme.navyPrimary,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: KasirTheme.iceBgLight,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: KasirTheme.iceBorder),
+                  ),
+                  child: Text(
+                    item.namaItem,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: KasirTheme.navyPrimary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              const Text('Tarif Jasa Sesuai Kondisi Lapangan (Rp)',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: tarifCtrl,
-                keyboardType: TextInputType.number,
-                autofocus: true,
-                style:
-                    const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                decoration: InputDecoration(
-                  prefixText: 'Rp ',
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                const SizedBox(height: 14),
+                const Text('Tarif Jasa Sesuai Kondisi Lapangan (Rp)',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: tarifCtrl,
+                  keyboardType: TextInputType.number,
+                  autofocus: true,
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.bold),
+                  decoration: InputDecoration(
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              const Text('Jumlah Pengerjaan / Titik / Satuan',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: qtyCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10)),
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                const SizedBox(height: 12),
+                const Text('Jumlah Pengerjaan / Titik / Satuan',
+                    style:
+                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: qtyCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal',
-                style: TextStyle(color: KasirTheme.textMuted)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final tarifBaru =
-                  int.tryParse(tarifCtrl.text.trim()) ?? item.hargaJual;
-              final qtyBaru =
-                  (int.tryParse(qtyCtrl.text.trim()) ?? 1).clamp(1, 999);
-              item.hargaJual = tarifBaru < 0 ? 0 : tarifBaru;
-              item.qty = qtyBaru;
-              onApplied();
-              Navigator.pop(ctx);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: KasirTheme.orangeAccent,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('Terapkan Tarif',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Batal',
+                        style: TextStyle(color: KasirTheme.textMuted)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 42,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      final tarifBaru =
+                          int.tryParse(tarifCtrl.text.trim()) ?? item.hargaJual;
+                      final qtyBaru =
+                          (int.tryParse(qtyCtrl.text.trim()) ?? 1).clamp(1, 999);
+                      item.hargaJual = tarifBaru < 0 ? 0 : tarifBaru;
+                      item.qty = qtyBaru;
+                      onApplied();
+                      Navigator.pop(ctx);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KasirTheme.orangeAccent,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Terapkan Tarif',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -241,8 +271,13 @@ class KasirDialogs {
 
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(18)),
+              titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+              contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -352,26 +387,36 @@ class KasirDialogs {
                       ),
                     ] else ...[
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Perangkat Printer Terpasang (Paired):',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF475569)),
+                          const Expanded(
+                            child: Text(
+                              'Perangkat Printer (Paired):',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF475569)),
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           TextButton.icon(
                             onPressed: sedangMemuat || sedangCetak
                                 ? null
                                 : muatPrinterMobile,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                             icon: const Icon(Icons.refresh_rounded, size: 16),
                             label: const Text('Refresh',
                                 style: TextStyle(fontSize: 12)),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       if (sedangMemuat)
                         const Padding(
                           padding: EdgeInsets.all(24),
@@ -454,6 +499,8 @@ class KasirDialogs {
                                           children: [
                                             Text(
                                               bt.name,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(
                                                   fontSize: 13,
                                                   fontWeight: FontWeight.bold),
@@ -483,68 +530,98 @@ class KasirDialogs {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: sedangCetak ? null : () => Navigator.pop(ctx),
-                  child: const Text('Batal',
-                      style: TextStyle(color: KasirTheme.textMuted)),
-                ),
-                ElevatedButton.icon(
-                  onPressed: (sedangCetak || (isMobile && macTerpilih == null))
-                      ? null
-                      : () async {
-                          setStateDialog(() {
-                            sedangCetak = true;
-                            errorBluetooth = null;
-                          });
-                          try {
-                            if (!isMobile) {
-                              final dicetak = await StrukService.instance
-                                  .cetakViaPrinterSistem(
-                                nota: nota,
-                                profilToko: profilToko,
-                                ukuran80mm: ukuran80mm,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              if (dicetak) {
-                                onNotify(
-                                    'Struk ${nota.noNota} dikirim ke printer!');
-                              }
-                            } else {
-                              await StrukService.instance.cetakKePrinterThermal(
-                                nota: nota,
-                                profilToko: profilToko,
-                                macAddress: macTerpilih!,
-                                ukuran80mm: ukuran80mm,
-                              );
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              onNotify(
-                                  'Struk ${nota.noNota} berhasil dicetak ke printer thermal!');
-                            }
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              setStateDialog(() {
-                                sedangCetak = false;
-                                errorBluetooth = e
-                                    .toString()
-                                    .replaceFirst('Exception: ', '');
-                              });
-                            }
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: KasirTheme.navyPrimary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.print_rounded, size: 18),
-                  label: Text(
-                    sedangCetak
-                        ? 'Menyiapkan...'
-                        : (isMobile
-                            ? 'Cetak Sekarang'
-                            : 'Pilih Printer & Cetak'),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 42,
+                        child: OutlinedButton(
+                          onPressed:
+                              sedangCetak ? null : () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Batal',
+                              style: TextStyle(color: KasirTheme.textMuted)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 42,
+                        child: ElevatedButton.icon(
+                          onPressed:
+                              (sedangCetak || (isMobile && macTerpilih == null))
+                                  ? null
+                                  : () async {
+                                      setStateDialog(() {
+                                        sedangCetak = true;
+                                        errorBluetooth = null;
+                                      });
+                                      try {
+                                        if (!isMobile) {
+                                          final dicetak = await StrukService
+                                              .instance
+                                              .cetakViaPrinterSistem(
+                                            nota: nota,
+                                            profilToko: profilToko,
+                                            ukuran80mm: ukuran80mm,
+                                          );
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                          if (dicetak) {
+                                            onNotify(
+                                                'Struk ${nota.noNota} dikirim ke printer!');
+                                          }
+                                        } else {
+                                          await StrukService.instance
+                                              .cetakKePrinterThermal(
+                                            nota: nota,
+                                            profilToko: profilToko,
+                                            macAddress: macTerpilih!,
+                                            ukuran80mm: ukuran80mm,
+                                          );
+                                          if (ctx.mounted) Navigator.pop(ctx);
+                                          onNotify(
+                                              'Struk ${nota.noNota} berhasil dicetak ke printer thermal!');
+                                        }
+                                      } catch (e) {
+                                        if (ctx.mounted) {
+                                          setStateDialog(() {
+                                            sedangCetak = false;
+                                            errorBluetooth = e
+                                                .toString()
+                                                .replaceFirst('Exception: ', '');
+                                          });
+                                        }
+                                      }
+                                    },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: KasirTheme.navyPrimary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.print_rounded, size: 17),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              sedangCetak
+                                  ? 'Menyiapkan...'
+                                  : (isMobile
+                                      ? 'Cetak Sekarang'
+                                      : 'Pilih Printer & Cetak'),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -566,7 +643,11 @@ class KasirDialogs {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+        contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -626,37 +707,58 @@ class KasirDialogs {
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal',
-                style: TextStyle(color: KasirTheme.textMuted)),
-          ),
-          ElevatedButton.icon(
-            onPressed: () async {
-              final noWa = noWaCtrl.text.trim();
-              Navigator.pop(ctx);
-              try {
-                await StrukService.instance.kirimStrukKeWhatsApp(
-                  nota: nota,
-                  profilToko: profilToko,
-                  nomorWaPelanggan: noWa,
-                );
-              } catch (e) {
-                onNotify(
-                  e.toString().replaceFirst('Exception: ', ''),
-                  isError: true,
-                );
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: KasirTheme.checkoutGreen,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            icon: const Icon(Icons.send_rounded, size: 17),
-            label: const Text('Buka WhatsApp',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 42,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Batal',
+                        style: TextStyle(color: KasirTheme.textMuted)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 42,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final noWa = noWaCtrl.text.trim();
+                      Navigator.pop(ctx);
+                      try {
+                        await StrukService.instance.kirimStrukKeWhatsApp(
+                          nota: nota,
+                          profilToko: profilToko,
+                          nomorWaPelanggan: noWa,
+                        );
+                      } catch (e) {
+                        onNotify(
+                          e.toString().replaceFirst('Exception: ', ''),
+                          isError: true,
+                        );
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KasirTheme.checkoutGreen,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.send_rounded, size: 17),
+                    label: const Text('Buka WhatsApp',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -792,7 +894,6 @@ class KasirDialogs {
   }) async {
     if (keranjang.isEmpty) return;
 
-    // Muat voucher diskon aktif yang sedang berlaku pada jam/tanggal transaksi ini
     List<DiskonModel> daftarVoucherAktif = [];
     if (bolehBeriDiskon) {
       final db = await DatabaseService.instance.database;
@@ -828,9 +929,13 @@ class KasirDialogs {
 
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
-              titlePadding: const EdgeInsets.fromLTRB(22, 18, 16, 10),
+              titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+              contentPadding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              actionsPadding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -1270,73 +1375,101 @@ class KasirDialogs {
                 ),
               ),
               actions: [
-                TextButton(
-                  onPressed: sedangProses ? null : () => Navigator.pop(ctx),
-                  child: const Text('Batal',
-                      style: TextStyle(color: KasirTheme.textMuted)),
-                ),
-                ElevatedButton.icon(
-                  onPressed: sedangProses
-                      ? null
-                      : () async {
-                          if (metodeBayar == 'Tunai' &&
-                              uangDiterima < totalTagihan) {
-                            setStateDialog(() {
-                              errorBayar =
-                                  'Nominal uang tunai masih kurang dari total tagihan.';
-                            });
-                            return;
-                          }
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 44,
+                        child: OutlinedButton(
+                          onPressed:
+                              sedangProses ? null : () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: const Text('Batal',
+                              style: TextStyle(color: KasirTheme.textMuted)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 44,
+                        child: ElevatedButton.icon(
+                          onPressed: sedangProses
+                              ? null
+                              : () async {
+                                  if (metodeBayar == 'Tunai' &&
+                                      uangDiterima < totalTagihan) {
+                                    setStateDialog(() {
+                                      errorBayar =
+                                          'Nominal uang tunai masih kurang dari total tagihan.';
+                                    });
+                                    return;
+                                  }
 
-                          setStateDialog(() => sedangProses = true);
+                                  setStateDialog(() => sedangProses = true);
 
-                          await SheetsSyncService.instance
-                              .tarikDataDariSheets(paksa: true);
+                                  await SheetsSyncService.instance
+                                      .tarikDataDariSheets(paksa: true);
 
-                          String catatanFinal = catatanCtrl.text.trim();
-                          if (voucherTerpilih != null && potongan > 0) {
-                            final infoVoucher =
-                                'Voucher ${voucherTerpilih!.kodeVoucher} (${voucherTerpilih!.namaPromo}): -${KasirTheme.formatRupiah(potongan)}';
-                            catatanFinal = catatanFinal.isEmpty
-                                ? infoVoucher
-                                : '$catatanFinal • $infoVoucher';
-                          }
+                                  String catatanFinal = catatanCtrl.text.trim();
+                                  if (voucherTerpilih != null && potongan > 0) {
+                                    final infoVoucher =
+                                        'Voucher ${voucherTerpilih!.kodeVoucher} (${voucherTerpilih!.namaPromo}): -${KasirTheme.formatRupiah(potongan)}';
+                                    catatanFinal = catatanFinal.isEmpty
+                                        ? infoVoucher
+                                        : '$catatanFinal • $infoVoucher';
+                                  }
 
-                          final notaSelesai =
-                              await controller.simpanTransaksiKasir(
-                            keranjang: List<CartItemModel>.from(keranjang),
-                            namaKasir: namaKasir,
-                            namaPelanggan: pelangganCtrl.text,
-                            metodeBayar: metodeBayar,
-                            potonganHarga: potongan,
-                            uangDiterima: uangDiterima,
-                            catatan: catatanFinal,
-                          );
+                                  final notaSelesai =
+                                      await controller.simpanTransaksiKasir(
+                                    keranjang:
+                                        List<CartItemModel>.from(keranjang),
+                                    namaKasir: namaKasir,
+                                    namaPelanggan: pelangganCtrl.text,
+                                    metodeBayar: metodeBayar,
+                                    potonganHarga: potongan,
+                                    uangDiterima: uangDiterima,
+                                    catatan: catatanFinal,
+                                  );
 
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          await onTransaksiSelesai();
-                          if (context.mounted) {
-                            bukaModalStrukBerhasil(
-                              context: context,
-                              nota: notaSelesai,
-                              profilToko: profilToko,
-                              onNotify: onNotify,
-                            );
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: KasirTheme.orangeAccent,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 18, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.check_circle_outline, size: 18),
-                  label: Text(
-                    sedangProses ? 'Menyimpan...' : 'Selesaikan Pembayaran',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  await onTransaksiSelesai();
+                                  if (context.mounted) {
+                                    bukaModalStrukBerhasil(
+                                      context: context,
+                                      nota: notaSelesai,
+                                      profilToko: profilToko,
+                                      onNotify: onNotify,
+                                    );
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: KasirTheme.orangeAccent,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          icon: const Icon(Icons.check_circle_outline,
+                              size: 18),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              sedangProses
+                                  ? 'Menyimpan...'
+                                  : 'Selesaikan Pembayaran',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -1362,7 +1495,10 @@ class KasirDialogs {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.fromLTRB(18, 20, 18, 10),
+        actionsPadding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
         content: SizedBox(
           width: 410,
           child: SingleChildScrollView(
@@ -1382,6 +1518,7 @@ class KasirDialogs {
                 const SizedBox(height: 12),
                 const Text(
                   'Transaksi Berhasil Dicatat!',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
@@ -1397,7 +1534,7 @@ class KasirDialogs {
                 ),
                 const SizedBox(height: 16),
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: KasirTheme.iceBgLight,
                     borderRadius: BorderRadius.circular(14),
@@ -1615,9 +1752,13 @@ class KasirDialogs {
 
             return AlertDialog(
               backgroundColor: Colors.white,
+              insetPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20)),
-              titlePadding: const EdgeInsets.fromLTRB(20, 18, 16, 10),
+              titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+              contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               title: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -1640,7 +1781,7 @@ class KasirDialogs {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Riwayat Transaksi Kasir',
+                                'Riwayat Transaksi',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1649,7 +1790,7 @@ class KasirDialogs {
                                     color: KasirTheme.textDark),
                               ),
                               Text(
-                                'Klik nota untuk pratinjau & cetak ulang struk',
+                                'Klik nota untuk pratinjau & cetak',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1674,34 +1815,30 @@ class KasirDialogs {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    TextField(
+                      onChanged: (val) => setStateDialog(() => cariNota = val),
+                      style: const TextStyle(fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: 'Cari no. nota, pelanggan, atau item...',
+                        hintStyle: const TextStyle(
+                            fontSize: 12.5, color: Color(0xFF94A3B8)),
+                        prefixIcon: const Icon(Icons.search,
+                            size: 18, color: Color(0xFF94A3B8)),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              const BorderSide(color: Color(0xFFCBD5E1)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 6,
                       children: [
-                        SizedBox(
-                          width: 340,
-                          height: 40,
-                          child: TextField(
-                            onChanged: (val) =>
-                                setStateDialog(() => cariNota = val),
-                            style: const TextStyle(fontSize: 13),
-                            decoration: InputDecoration(
-                              hintText: 'Cari no. nota, pelanggan, atau item...',
-                              hintStyle: const TextStyle(
-                                  fontSize: 12.5, color: Color(0xFF94A3B8)),
-                              prefixIcon: const Icon(Icons.search,
-                                  size: 18, color: Color(0xFF94A3B8)),
-                              contentPadding:
-                                  const EdgeInsets.symmetric(horizontal: 12),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide:
-                                    const BorderSide(color: Color(0xFFCBD5E1)),
-                              ),
-                            ),
-                          ),
-                        ),
                         ChoiceChip(
                           label: Text(
                             'Hari Ini',
@@ -1752,6 +1889,7 @@ class KasirDialogs {
                                     hanyaHariIni
                                         ? 'Belum ada transaksi hari ini'
                                         : 'Riwayat transaksi tidak ditemukan',
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
@@ -1797,7 +1935,7 @@ class KasirDialogs {
                                   borderRadius: BorderRadius.circular(14),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 14, vertical: 12),
+                                        horizontal: 12, vertical: 11),
                                     decoration: BoxDecoration(
                                       color: KasirTheme.iceBgLight
                                           .withValues(alpha: 0.7),
@@ -1808,55 +1946,47 @@ class KasirDialogs {
                                     child: Row(
                                       children: [
                                         Expanded(
-                                          flex: 4,
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              Wrap(
-                                                spacing: 6,
-                                                runSpacing: 3,
-                                                crossAxisAlignment:
-                                                    WrapCrossAlignment.center,
-                                                children: [
-                                                  Text(
-                                                    nota.noNota,
+                                              Text(
+                                                nota.noNota,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontFamily: 'monospace',
+                                                  fontWeight: FontWeight.bold,
+                                                  color: KasirTheme.navyPrimary,
+                                                ),
+                                              ),
+                                              if (refundNota > 0) ...[
+                                                const SizedBox(height: 3),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        const Color(0xFFFEE2E2),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            5),
+                                                  ),
+                                                  child: Text(
+                                                    'REFUND -${KasirTheme.formatRupiah(refundNota)}',
                                                     style: const TextStyle(
-                                                      fontSize: 12.5,
-                                                      fontFamily: 'monospace',
+                                                      fontSize: 9.5,
                                                       fontWeight:
                                                           FontWeight.bold,
-                                                      color: KasirTheme
-                                                          .navyPrimary,
+                                                      color: Color(0xFFDC2626),
                                                     ),
                                                   ),
-                                                  if (refundNota > 0)
-                                                    Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                          horizontal: 6,
-                                                          vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: const Color(
-                                                            0xFFFEE2E2),
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(5),
-                                                      ),
-                                                      child: Text(
-                                                        'REFUND -${KasirTheme.formatRupiah(refundNota)}',
-                                                        style: const TextStyle(
-                                                          fontSize: 9.5,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          color:
-                                                              Color(0xFFDC2626),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 2),
+                                                ),
+                                              ],
+                                              const SizedBox(height: 3),
                                               Text(
                                                 nota.ringkasanItemText,
                                                 maxLines: 1,
@@ -1920,7 +2050,7 @@ class KasirDialogs {
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(width: 4),
+                                        const SizedBox(width: 2),
                                         const Icon(Icons.chevron_right_rounded,
                                             size: 19,
                                             color: KasirTheme.textMuted),
@@ -1935,15 +2065,20 @@ class KasirDialogs {
                 ),
               ),
               actions: [
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: KasirTheme.navyPrimary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                SizedBox(
+                  width: double.infinity,
+                  height: 42,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KasirTheme.navyPrimary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('Tutup',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
-                  child: const Text('Tutup'),
                 ),
               ],
             );
@@ -1977,17 +2112,24 @@ class KasirDialogs {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        titlePadding: const EdgeInsets.fromLTRB(20, 16, 14, 8),
+        titlePadding: const EdgeInsets.fromLTRB(18, 16, 12, 8),
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'Detail & Cetak Ulang Struk',
-              style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.bold,
-                  color: KasirTheme.textDark),
+            const Expanded(
+              child: Text(
+                'Detail & Cetak Ulang Struk',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.bold,
+                    color: KasirTheme.textDark),
+              ),
             ),
             IconButton(
               onPressed: () => Navigator.pop(ctx),
@@ -2003,7 +2145,7 @@ class KasirDialogs {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: KasirTheme.iceBgLight,
                     borderRadius: BorderRadius.circular(14),
@@ -2205,6 +2347,7 @@ class KasirDialogs {
                                               color: Color(0xFF7F1D1D)),
                                         ),
                                       ),
+                                      const SizedBox(width: 6),
                                       Text(
                                         '-${KasirTheme.formatRupiah(r.nominalRefund)}',
                                         style: const TextStyle(
@@ -2306,15 +2449,20 @@ class KasirDialogs {
           ),
         ),
         actions: [
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: KasirTheme.navyPrimary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
+          SizedBox(
+            width: double.infinity,
+            height: 42,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: KasirTheme.navyPrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Tutup',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             ),
-            child: const Text('Tutup'),
           ),
         ],
       ),
